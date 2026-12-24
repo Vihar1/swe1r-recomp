@@ -12,8 +12,9 @@ for addr, name in rows:
         continue
     pad, block = int(addr, 16) % 16, 'swr_own_' + name
     for f, s in text.items():
-        if re.search(r'%s \{\n    unsigned char _lead' % block, s) or '(void*)((unsigned char*)&%s + ' % block in s:
-            continue  # already padded
+        marker = '/* padded %s */' % block
+        if marker in s:
+            continue  # done by an earlier run (regenerated headers lack the marker)
         d = re.search(r'struct __attribute__\(\(packed\)\) %s \{\n' % block, s)
         if d:
             s = s[:d.end()] + '    unsigned char _lead[%d];\n' % pad + s[d.end():]
@@ -22,7 +23,8 @@ for addr, name in rows:
         s = re.sub(r'(sizeof\(struct %s\) == )(0x[0-9a-f]+)' % block, shift, s)
         s = re.sub(r'(offsetof\(struct %s, \w+\) == )(0x[0-9a-f]+)' % block, shift, s)
         s = s.replace('(void*)&%s,' % block, '(void*)((unsigned char*)&%s + %s),' % (block, hex(pad)))
-        text[f] = s
+        if s != text[f]:
+            text[f] = s + marker + '\n'
     print('padded', name, 'by', pad)
 for f, s in text.items():
     open(f, 'w').write(s)
