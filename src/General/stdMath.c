@@ -51,13 +51,21 @@ void stdMath_AddScaledValueAndClamp_i32(int* res_inout, float value, float multi
 // differently (cos(90 deg) comes out -1.6e-16 instead of 6.1e-17).
 static long double stdMath_x87Sin(long double x)
 {
+#ifdef __i386__
     __asm__("fsin" : "+t"(x));
+#else
+    x = sinl(x);
+#endif
     return x;
 }
 
 static long double stdMath_x87Cos(long double x)
 {
+#ifdef __i386__
     __asm__("fcos" : "+t"(x));
+#else
+    x = cosl(x);
+#endif
     return x;
 }
 

@@ -41,8 +41,8 @@ RdMaterial* rdMaterial_GetOrCreateDefaultMaterial(void* curr_asset_buffer_offset
         pixels = swrModel_AllocMaterial((unsigned int)curr_asset_buffer_offset, 16 * 16 * 2);
         sprintf(defaultMaterial->aName, "Rovermatic");
         // UV scale floats stored unaligned inside the name, overwriting its terminator
-        *(float*)(defaultMaterial->aName + 10) = 1.0f;
-        *(float*)(defaultMaterial->aName + 14) = 1.0f;
+        { float uv = 1.0f; memcpy(defaultMaterial->aName + 10, &uv, sizeof uv); } /* unaligned: ARM faults on a direct float store */
+        { float uv = 1.0f; memcpy(defaultMaterial->aName + 14, &uv, sizeof uv); } /* unaligned: ARM faults on a direct float store */
         defaultMaterial->colorInfo.colorMode = T_STDCOLOR_RGB;
         defaultMaterial->colorInfo.bpp = 16;
         defaultMaterial->colorInfo.redBPP = 5;

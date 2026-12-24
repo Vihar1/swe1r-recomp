@@ -1,6 +1,7 @@
 #ifndef STD_H
 #define STD_H
 
+#include <stddef.h>
 #include <stdio.h>
 
 #define stdCalcBitPos_ADDR (0x00484880)

@@ -18,7 +18,11 @@ int stdCalcBitPos(signed int val)
 // 0x0048c5f0
 FILE* stdFileOpen(const char* _Filename, const char* _Mode)
 {
+#ifdef _WIN32
     return fopen(_Filename, _Mode);
+#else
+    return c_fopen(_Filename, _Mode); /* backslashes and letter case */
+#endif
 }
 
 // 0x0048c610

@@ -24,7 +24,11 @@ unsigned int stdPlatform_Initialize(HostServices* hs)
     unsigned short cw;
 
     stdPlatform_hostServices_ptr = hs;
+#ifdef __i386__
     __asm__ volatile("fnstcw %0" : "=m"(cw));
+#else
+    cw = 0;
+#endif
     stdPlatfom_FPU1 = cw;
     *(unsigned short*)&stdPlatfom_FPU3 = (cw & 0xff) | STD_FPU_CW_ROUND_UP;
     stdPlatfom_FPU2 = (cw & 0xff) | STD_FPU_CW_ROUND_DOWN;

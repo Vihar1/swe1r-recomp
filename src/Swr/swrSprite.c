@@ -1265,8 +1265,8 @@ void swrModel_CreateTextureMaterialFromPixels(int srcWidth, int srcHeight, int w
     swrModel_RegisterRootMaterial(bufferKind, material);
     sprintf(material->aName, "Rovermatic");
     // UV scale floats stored unaligned inside the name, overwriting its terminator
-    *(float*)(material->aName + 10) = (float)srcWidth / (float)width;
-    *(float*)(material->aName + 14) = (float)srcHeight / (float)height;
+    { float uv = (float)srcWidth / (float)width; memcpy(material->aName + 10, &uv, sizeof uv); } /* unaligned: ARM faults on a direct float store */
+    { float uv = (float)srcHeight / (float)height; memcpy(material->aName + 14, &uv, sizeof uv); } /* unaligned: ARM faults on a direct float store */
     material->colorInfo.redBPP = 5;
     material->colorInfo.greenBPP = 5;
     material->colorInfo.blueBPP = 5;
@@ -1378,8 +1378,8 @@ void swrModel_ConvertTextureDataToRdMaterial(int texture_type_a, int texture_typ
     pixels = swrModel_AllocMaterial((unsigned int)src, byteSize);
     sprintf(material->aName, "Rovermatic");
     // UV scale floats stored unaligned inside the name, overwriting its terminator
-    *(float*)(material->aName + 10) = (float)srcWidth / (float)width;
-    *(float*)(material->aName + 14) = (float)srcHeight / (float)height;
+    { float uv = (float)srcWidth / (float)width; memcpy(material->aName + 10, &uv, sizeof uv); } /* unaligned: ARM faults on a direct float store */
+    { float uv = (float)srcHeight / (float)height; memcpy(material->aName + 14, &uv, sizeof uv); } /* unaligned: ARM faults on a direct float store */
     material->num = 0;
 
     if ((texture_type_a == swrTexelFormat_RGBA && texture_type_b == swrTexelSize_32BIT) || (texture_type_a == swrTexelFormat_PC && (texture_type_b == swrTexelSize_8BIT || texture_type_b == swrTexelSize_32BIT)) || texture_type_a == swrTexelFormat_I || (texture_type_a == swrTexelFormat_IA && texture_type_b == swrTexelSize_4BIT)) {

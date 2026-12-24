@@ -1,0 +1,91 @@
+/* Generated from the MinGW-w64 headers (values only). */
+#ifndef DDLOCK_WAIT
+#define DDLOCK_WAIT __MSABI_LONG(0x00000001)
+#endif
+#ifndef DDSD_CAPS
+#define DDSD_CAPS 0x00000001
+#endif
+#ifndef DDSD_HEIGHT
+#define DDSD_HEIGHT 0x00000002
+#endif
+#ifndef DDSD_WIDTH
+#define DDSD_WIDTH 0x00000004
+#endif
+#ifndef DDSD_PITCH
+#define DDSD_PITCH 0x00000008
+#endif
+#ifndef DDSCAPS_SYSTEMMEMORY
+#define DDSCAPS_SYSTEMMEMORY 0x00000800
+#endif
+#ifndef SW_MAXIMIZE
+#define SW_MAXIMIZE 3
+#endif
+#ifndef MB_ICONEXCLAMATION
+#define MB_ICONEXCLAMATION __MSABI_LONG(0x00000030)
+#endif
+#ifndef MB_TASKMODAL
+#define MB_TASKMODAL __MSABI_LONG(0x00002000)
+#endif
+#ifndef DI_OK
+#define DI_OK S_OK
+#endif
+#ifndef DP_OK
+#define DP_OK S_OK
+#endif
+#ifndef DPERR_BUFFERTOOSMALL
+#define DPERR_BUFFERTOOSMALL ((HRESULT)(0x88770000u + (30)))
+#endif
+#ifndef DPERR_INVALIDPASSWORD
+#define DPERR_INVALIDPASSWORD ((HRESULT)(0x88770000u + (340)))
+#endif
+#ifndef DPERR_NONEWPLAYERS
+#define DPERR_NONEWPLAYERS ((HRESULT)(0x88770000u + (330)))
+#endif
+#ifndef DPSESSION_DIRECTPLAYPROTOCOL
+#define DPSESSION_DIRECTPLAYPROTOCOL 0x00002000
+#endif
+#ifndef DPSESSION_KEEPALIVE
+#define DPSESSION_KEEPALIVE 0x00000040
+#endif
+#ifndef DPSESSION_MIGRATEHOST
+#define DPSESSION_MIGRATEHOST 0x00000004
+#endif
+#ifndef DPSESSION_NODATAMESSAGES
+#define DPSESSION_NODATAMESSAGES 0x00000080
+#endif
+#ifndef DPSESSION_NOPRESERVEORDER
+#define DPSESSION_NOPRESERVEORDER 0x00004000
+#endif
+#ifndef DPSESSION_OPTIMIZELATENCY
+#define DPSESSION_OPTIMIZELATENCY 0x00008000
+#endif
+#ifndef MAPVK_VSC_TO_VK
+#define MAPVK_VSC_TO_VK (1)
+#endif
+#ifndef VK_BACK
+#define VK_BACK 0x08
+#endif
+#ifndef VK_TAB
+#define VK_TAB 0x09
+#endif
+#ifndef VK_RETURN
+#define VK_RETURN 0x0D
+#endif
+#ifndef VK_ESCAPE
+#define VK_ESCAPE 0x1B
+#endif
+#ifndef VK_END
+#define VK_END 0x23
+#endif
+#ifndef VK_HOME
+#define VK_HOME 0x24
+#endif
+#ifndef VK_DELETE
+#define VK_DELETE 0x2E
+#endif
+#ifndef VK_ADD
+#define VK_ADD 0x6B
+#endif
+#ifndef VK_SUBTRACT
+#define VK_SUBTRACT 0x6D
+#endif

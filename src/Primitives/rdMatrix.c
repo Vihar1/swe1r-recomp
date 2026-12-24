@@ -1041,7 +1041,11 @@ void rdMatrix_BuildTranslate34(rdMatrix34* out, rdVector3* tV)
 static float rdMatrix_x87Sqrt(float x)
 {
     long double r = x;
+#ifdef __i386__
     __asm__("fsqrt" : "+t"(r));
+#else
+    r = sqrtl(r);
+#endif
     return r;
 }
 
