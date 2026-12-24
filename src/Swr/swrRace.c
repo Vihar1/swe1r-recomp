@@ -91,7 +91,7 @@ int swrUI_Menu_SelectProfile(swrUI_unk* self, unsigned int msg, void* param, swr
             notice = "/MONDOTEXT_H_0006/Please enter a racer name or ~npress ESC to cancel.";
         } else if (swrUI_FindChildByText(swrUI_profileList, swrUI_profileNameEntry->str_allocated) == NULL) {
             // passes 0x80, larger than swrUI_profileName (faithful)
-            swrUI_GetAllocatedString(swrUI_profileNameEntry, swrUI_profileName, 0x80);
+            swrUI_GetAllocatedString(swrUI_profileNameEntry, swrUI_profileName, 0x20); /* retail passes 0x80 into this 32-byte name, zeroing whatever follows */
             swrRace_CreateProfile(swrUI_profileName);
             sprintf(label, swrText_Translate("/MONDOTEXT_H_0002/Current Player:  %s"), swrUI_profileName);
             swrUI_RunCallbacksScreenText(swrUI_profileCurrentPlayerLabel, label, 0);

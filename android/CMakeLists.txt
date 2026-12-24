@@ -7,7 +7,7 @@ list(TRANSFORM SOURCES PREPEND ${PORT_ROOT}/)
 add_library(game OBJECT ${SOURCES}
     ${PORT_ROOT}/build/owned/globals_owned.c
     ${PORT_ROOT}/headless/crt.c ${PORT_ROOT}/headless/stubs.c
-    ${PORT_ROOT}/headless/video.c ${PORT_ROOT}/headless/render.c)
+    ${PORT_ROOT}/headless/video.c ${PORT_ROOT}/headless/render.c ${PORT_ROOT}/headless/input.c)
 set_target_properties(game PROPERTIES POSITION_INDEPENDENT_CODE ON C_STANDARD 11 C_EXTENSIONS ON)
 target_include_directories(game PRIVATE ${PORT_ROOT}/compat ${PORT_ROOT}/src ${PORT_ROOT}/src/generated
     ${PORT_ROOT}/standalone ${PORT_ROOT}/build/owned)
@@ -16,6 +16,7 @@ target_compile_options(game PRIVATE -O2 -fshort-wchar -fms-extensions -fno-stric
     -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-incompatible-function-pointer-types -Wno-implicit-function-declaration)
 
 add_library(main SHARED ${PORT_ROOT}/android/sdl_main.c $<TARGET_OBJECTS:game>)
+target_include_directories(main PRIVATE ${PORT_ROOT}/headless)
 target_link_libraries(main SDL2 m)
 # keep the game's own symbols from being overridden by same-named system ones
 target_link_options(main PRIVATE -Wl,-Bsymbolic)
