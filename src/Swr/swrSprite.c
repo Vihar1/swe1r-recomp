@@ -1537,7 +1537,7 @@ void swrModel_ConvertTextureDataToRdMaterial(int texture_type_a, int texture_typ
     } else if (texture_type_a == swrTexelFormat_PC && texture_type_b == swrTexelSize_32BIT) {
         for (row = 0; row < orig_height; row++) {
             for (x = 0; x < orig_width; x++) {
-                uint32_t texel = *(uint32_t*)src;
+                uint32_t texel; memcpy(&texel, src, 4);
                 src += 4;
                 *out++ = (uint16_t)(((texel >> 28) << 12) | (((texel >> 20) & 0xf) << 8) | (((texel >> 12) & 0xf) << 4) | ((texel >> 4) & 0xf));
             }
@@ -1550,7 +1550,7 @@ void swrModel_ConvertTextureDataToRdMaterial(int texture_type_a, int texture_typ
         for (row = 0; row < orig_height; row++) {
             for (x = 0; x < orig_width; x++) {
                 // 24-bit texels read with a dword load (one byte past the texel)
-                uint32_t texel = *(uint32_t*)src;
+                uint32_t texel; memcpy(&texel, src, 4);
                 src += 3;
                 *out++ = (uint16_t)(0x8000 | (((texel >> 19) & 0x1f) << 10) | (((texel >> 11) & 0x1f) << 5) | ((texel >> 3) & 0x1f));
             }
@@ -1563,7 +1563,7 @@ void swrModel_ConvertTextureDataToRdMaterial(int texture_type_a, int texture_typ
         for (row = 0; row < orig_height; row++) {
             for (x = 0; x < orig_width; x++) {
                 // big-endian RGBA8888 -> ARGB4444
-                uint32_t texel = SWAP32(*(uint32_t*)src);
+                uint32_t texel; memcpy(&texel, src, 4); texel = SWAP32(texel);
                 src += 4;
                 *out++ = (uint16_t)((((texel >> 4) & 0xf) << 12) | (((texel >> 28) & 0xf) << 8) | (((texel >> 20) & 0xf) << 4) | ((texel >> 12) & 0xf));
             }
@@ -1626,7 +1626,7 @@ void swrModel_DoConvertTextureDataToRdMaterial(swrMaterial** texture_data_ptr, u
         swrModel_ConvertTextureDataToRdMaterial(texture->type & 0xff, texture->type >> 8, origWidth, origHeight, width, height, texture_data_ptr, palette_data_ptr, 1, ((uint8_t*)&texture->specs[0]->flags)[3]);
     }
     // back-pointer to the texture header, overwriting the U scale float written above
-    *(swrModel_MaterialTexture**)((*texture_data_ptr)->filename + 10) = texture;
+    memcpy((*texture_data_ptr)->filename + 10, &texture, sizeof texture); /* unaligned */
 }
 
 // 0x00446a20

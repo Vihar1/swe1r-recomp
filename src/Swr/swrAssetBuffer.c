@@ -29,6 +29,10 @@ void swrAssetBuffer_ResetToIndex(int index)
 // 0x00445b20
 void swrAssetBuffer_SetBuffer(char* ptr)
 {
+    #ifdef __arm__
+    /* ARM faults on some misaligned accesses; callers pack blocks at any byte offset */
+    ptr = (char*)(((uintptr_t)ptr + 7) & ~(uintptr_t)7);
+#endif
     (&assetBuffer)[assetBufferIndex] = ptr;
 }
 

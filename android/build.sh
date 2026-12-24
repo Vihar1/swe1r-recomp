@@ -10,6 +10,7 @@ mkdir -p build/owned
 python3 scripts/GenerateGlobalHeaderFromSymbols.py
 python3 standalone/tools/gen_owned_globals.py owned src/generated/globals.h android/global_sizes.txt \
     standalone/owned_extents.txt build/owned/globals_owned.h build/owned/globals_owned.c data=src/data
+python3 android/align_blocks.py
 
 rm -rf "$OUT"
 git clone --depth 1 --branch $SDL_TAG https://github.com/libsdl-org/SDL.git "$OUT/SDL"
