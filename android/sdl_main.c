@@ -50,18 +50,43 @@ static int fail(const char *text) {
     return 1;
 }
 
-int main(int argc, char **argv) {
-    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
-    if (SDL_Init(SDL_INIT_VIDEO) != 0) return 1;
-    SDL_Window *window = SDL_CreateWindow("SWE1 Racer", 0, 0, 640, 480, SDL_WINDOW_FULLSCREEN_DESKTOP);
+/* Creates the window and renderer, logging every failure; tries a few settings and waits
+   for Android to hand over the surface. */
+static int open_screen(void) {
+    static const Uint32 flags[] = { SDL_WINDOW_FULLSCREEN_DESKTOP, SDL_WINDOW_FULLSCREEN, SDL_WINDOW_SHOWN };
+    SDL_Window *window = NULL;
+    for (int attempt = 0; !window && attempt < 15; attempt++) {
+        window = SDL_CreateWindow("SWE1 Racer", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 640, 480, flags[attempt % 3]);
+        if (window) break;
+        fprintf(stderr, "window attempt %d (flags 0x%x): %s\n", attempt, (unsigned)flags[attempt % 3], SDL_GetError());
+        SDL_PumpEvents();
+        SDL_Delay(200);
+    }
+    if (!window) return 0;
     renderer = SDL_CreateRenderer(window, -1, 0);
+    if (!renderer) {
+        fprintf(stderr, "default renderer: %s\n", SDL_GetError());
+        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+    }
+    if (!renderer) { fprintf(stderr, "software renderer: %s\n", SDL_GetError()); return 0; }
     SDL_RenderSetLogicalSize(renderer, 640, 480);
     screen = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 480);
+    if (!screen) { fprintf(stderr, "screen texture: %s\n", SDL_GetError()); return 0; }
+    SDL_RendererInfo info;
+    if (SDL_GetRendererInfo(renderer, &info) == 0) fprintf(stderr, "screen ready, renderer %s\n", info.name);
+    return 1;
+}
 
+int main(int argc, char **argv) {
     const char *dir = SDL_AndroidGetExternalStoragePath();
-    if (!dir || chdir(dir) != 0) return fail("No app storage folder.");
+    if (!dir || chdir(dir) != 0) return 1;
     freopen("log.txt", "w", stderr);
     setvbuf(stderr, NULL, _IONBF, 0);
+
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) { fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1; }
+    if (!open_screen()) return fail("Could not open the screen. See log.txt.");
+
     if (access("data/lev01/out_modelblock.bin", R_OK) != 0) {
         char text[512];
         snprintf(text, sizeof text, "Copy your game's data folder into:\n%s\nthen start the app again.", dir);
@@ -69,7 +94,6 @@ int main(int argc, char **argv) {
     }
 
     static char cmdline[] = "-s"; /* no sound yet */
-    fprintf(stderr, "window=%p renderer=%p texture=%p error='%s'\n", (void *)window, (void *)renderer, (void *)screen, SDL_GetError());
     if (!Main_Startup(cmdline)) return fail("The game's startup failed. See log.txt.");
     for (;;) {
         Uint32 start = SDL_GetTicks();
