@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <pthread.h>
+#include <signal.h>
 #include "input.h"
 
 int Main_Startup(char *cmdline);
@@ -173,6 +175,32 @@ static int open_screen(void) {
     return 1;
 }
 
+/* Watchdog: if the game stops advancing, abort ON THE GAME THREAD so Android writes a crash
+   report whose backtrace shows where it is stuck (adb logcat -b crash). */
+static volatile unsigned heartbeat;
+static volatile int in_background;
+static pthread_t game_thread;
+
+static int SDLCALL watch_app_state(void *unused, SDL_Event *e) {
+    if (e->type == SDL_APP_WILLENTERBACKGROUND) in_background = 1;
+    if (e->type == SDL_APP_DIDENTERFOREGROUND) in_background = 0;
+    return 1;
+}
+static void *watchdog(void *unused) {
+    unsigned seen = 0;
+    int stuck = 0;
+    for (;;) {
+        sleep(1);
+        stuck = (heartbeat == seen && !in_background) ? stuck + 1 : 0;
+        seen = heartbeat;
+        if (stuck >= 15) {
+            fprintf(stderr, "watchdog: no progress for 15 s after %u frames, aborting\n", seen);
+            pthread_kill(game_thread, SIGABRT);
+            return NULL;
+        }
+    }
+}
+
 int main(int argc, char **argv) {
     const char *dir = SDL_AndroidGetExternalStoragePath();
     if (!dir || chdir(dir) != 0) _exit(1);
@@ -193,8 +221,13 @@ int main(int argc, char **argv) {
     SDL_StopTextInput(); /* SDL starts with it on */
     static char cmdline[] = "-s"; /* no sound yet */
     if (!Main_Startup(cmdline)) return fail("The game's startup failed. See log.txt.");
+    game_thread = pthread_self();
+    SDL_AddEventWatch(watch_app_state, NULL);
+    pthread_t dog;
+    pthread_create(&dog, NULL, watchdog, NULL);
     for (;;) {
         Uint32 start = SDL_GetTicks();
+        heartbeat++;
         pump();
         static unsigned loops;
         if (++loops <= 3 || loops % 300 == 0) fprintf(stderr, "loop %u, frames shown %u\n", loops, presented);
