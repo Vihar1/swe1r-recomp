@@ -12,7 +12,7 @@ set_target_properties(game PROPERTIES POSITION_INDEPENDENT_CODE ON C_STANDARD 11
 target_include_directories(game PRIVATE ${PORT_ROOT}/compat ${PORT_ROOT}/src ${PORT_ROOT}/src/generated
     ${PORT_ROOT}/standalone ${PORT_ROOT}/build/owned)
 target_compile_definitions(game PRIVATE _GNU_SOURCE SWR_STANDALONE=1 SWR_DATA_RELOC=1 SWR_GLOBALS_OWNED=1)
-target_compile_options(game PRIVATE -O2 -fshort-wchar -fms-extensions -fno-strict-aliasing -fno-common -w
+target_compile_options(game PRIVATE -O2 -fsigned-char -fshort-wchar -fms-extensions -fno-strict-aliasing -fno-common -w
     -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-incompatible-function-pointer-types -Wno-implicit-function-declaration)
 
 add_library(main SHARED ${PORT_ROOT}/android/sdl_main.c $<TARGET_OBJECTS:game>)
