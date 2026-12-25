@@ -81,10 +81,40 @@ static void touch(int x, int y) {
     input_pointer((x - (w - pw) / 2) * 640 / pw, (y - (h - ph) / 2) * 480 / ph);
 }
 
+/* Diagnostics: what does the controller actually send? (first 400 events) */
+static void log_input(const SDL_Event *e) {
+    static int left = 400;
+    static signed char last_axis[SDL_CONTROLLER_AXIS_MAX];
+    if (left <= 0) return;
+    switch (e->type) {
+    case SDL_JOYDEVICEADDED:
+        fprintf(stderr, "input: device '%s', recognised as gamepad: %d\n", SDL_JoystickNameForIndex(e->jdevice.which), (int)SDL_IsGameController(e->jdevice.which));
+        break;
+    case SDL_KEYDOWN: case SDL_KEYUP:
+        fprintf(stderr, "input: key scancode=%d android-or-sdl sym=0x%x %s\n", (int)e->key.keysym.scancode, (unsigned)e->key.keysym.sym, e->type == SDL_KEYDOWN ? "down" : "up");
+        break;
+    case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP:
+        fprintf(stderr, "input: pad button %s %s\n", SDL_GameControllerGetStringForButton(e->cbutton.button), e->type == SDL_CONTROLLERBUTTONDOWN ? "down" : "up");
+        break;
+    case SDL_CONTROLLERAXISMOTION: {
+        int now = e->caxis.value > 16000 ? 1 : e->caxis.value < -16000 ? -1 : 0;
+        if (e->caxis.axis >= SDL_CONTROLLER_AXIS_MAX || last_axis[e->caxis.axis] == now) return;
+        last_axis[e->caxis.axis] = now;
+        fprintf(stderr, "input: pad axis %s now %d\n", SDL_GameControllerGetStringForAxis(e->caxis.axis), now);
+        break;
+    }
+    case SDL_JOYBUTTONDOWN: fprintf(stderr, "input: raw button %d\n", e->jbutton.button); break;
+    case SDL_JOYHATMOTION: fprintf(stderr, "input: raw hat %d\n", e->jhat.value); break;
+    default: return;
+    }
+    left--;
+}
+
 static void pump(void) {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         int dik, vk;
+        log_input(&e);
         switch (e.type) {
         case SDL_QUIT: quit(0); break;
         case SDL_KEYDOWN:

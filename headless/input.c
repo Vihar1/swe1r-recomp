@@ -10,7 +10,7 @@
 #include "Swr/swrUI.h"
 #include "input.h"
 
-#define NKEYS 0x300
+#define NKEYS 528 /* size of stdControl_aKeyInfos; writing past it corrupts other globals */
 static unsigned char wanted[NKEYS], tapped[NKEYS];
 static int pointer_x = 632, pointer_y = 8, click_delay, click_held, click_release;
 
