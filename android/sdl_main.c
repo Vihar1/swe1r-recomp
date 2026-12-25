@@ -49,13 +49,13 @@ static int typed_key(SDL_Scancode sc, int *dik, int *vk) {
 /* Gamepad, matching the game's default keyboard bindings */
 static void pad_button(int button, int down) {
     switch (button) {
-    /* Enter confirms in menus (and is thrust); Left Shift is boost and does nothing in menus */
-    case SDL_CONTROLLER_BUTTON_A: press(K_ENTER, down); press(K_SHIFT, down); break;
+    case SDL_CONTROLLER_BUTTON_A: press(K_ENTER, down); break;            /* accept, thrust */
     case SDL_CONTROLLER_BUTTON_B:
     case SDL_CONTROLLER_BUTTON_START: press(K_ESC, down); break;          /* back, pause */
-    case SDL_CONTROLLER_BUTTON_X: input_key(KEY_S, down); break;          /* brake */
+    case SDL_CONTROLLER_BUTTON_X: input_key(0x13, 'R', down); break;      /* repair */
+    case SDL_CONTROLLER_BUTTON_Y: press(K_TAB, down); break;              /* look back */
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: press(K_SPACE, down); break; /* slide */
-    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: press(K_TAB, down); break;   /* look back */
+    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: press(K_SHIFT, down); break; /* boost */
     case SDL_CONTROLLER_BUTTON_BACK: press(K_CTRL, down); break;          /* camera */
     case SDL_CONTROLLER_BUTTON_DPAD_UP: press(K_UP, down); break;
     case SDL_CONTROLLER_BUTTON_DPAD_DOWN: press(K_DOWN, down); break;
