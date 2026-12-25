@@ -42,11 +42,21 @@ static void clear(void) {
     glEnable(GL_SCISSOR_TEST); /* keep geometry out of the side bars */
 }
 
-/* screen size in pixels: picture is 4:3, centered */
-int gles_init(int width, int height) {
+/* Screen size in pixels: the picture is 4:3, centered. Call again whenever it may have changed:
+   at startup Android can still report the portrait size, before the rotation to landscape. */
+void gles_resize(int width, int height) {
+    static int last_w, last_h;
+    if (width == last_w && height == last_h) return;
+    last_w = width; last_h = height;
     vp_w = width; vp_h = width * 3 / 4;
     if (vp_h > height) { vp_h = height; vp_w = height * 4 / 3; }
     vp_x = (width - vp_w) / 2; vp_y = (height - vp_h) / 2;
+    glViewport(vp_x, vp_y, vp_w, vp_h);
+    glScissor(vp_x, vp_y, vp_w, vp_h);
+    fprintf(stderr, "picture %dx%d on a %dx%d screen\n", vp_w, vp_h, width, height);
+}
+
+int gles_init(int width, int height) {
     program = glCreateProgram();
     glAttachShader(program, shader(GL_VERTEX_SHADER, vs));
     glAttachShader(program, shader(GL_FRAGMENT_SHADER, fs));
@@ -64,8 +74,7 @@ int gles_init(int width, int height) {
     glBindTexture(GL_TEXTURE_2D, white);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glViewport(vp_x, vp_y, vp_w, vp_h);
-    glScissor(vp_x, vp_y, vp_w, vp_h);
+    gles_resize(width, height);
     glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     clear();

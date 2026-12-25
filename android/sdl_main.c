@@ -12,6 +12,7 @@
 int gles_init(int width, int height);
 void gles_draw(GpuTex *, int, int, int, const void *, const uint16_t *, int);
 void gles_clear(void);
+void gles_resize(int width, int height);
 
 int Main_Startup(char *cmdline);
 void swrMain2_GuiAdvance(void);
@@ -121,6 +122,9 @@ static unsigned presented;
 
 static void present(void) {
     SDL_GL_SwapWindow(window);
+    int w, h;
+    SDL_GL_GetDrawableSize(window, &w, &h);
+    gles_resize(w, h); /* follows rotation */
     gles_clear();
     if (++presented % 300 == 0) {
         static Uint32 last;
