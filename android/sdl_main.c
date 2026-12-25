@@ -49,11 +49,11 @@ static int typed_key(SDL_Scancode sc, int *dik, int *vk) {
 /* Gamepad, matching the game's default keyboard bindings */
 static void pad_button(int button, int down) {
     switch (button) {
-    case SDL_CONTROLLER_BUTTON_A: press(K_ENTER, down); break;            /* accept, thrust */
+    /* Enter confirms in menus (and is thrust); Left Shift is boost and does nothing in menus */
+    case SDL_CONTROLLER_BUTTON_A: press(K_ENTER, down); press(K_SHIFT, down); break;
     case SDL_CONTROLLER_BUTTON_B:
     case SDL_CONTROLLER_BUTTON_START: press(K_ESC, down); break;          /* back, pause */
     case SDL_CONTROLLER_BUTTON_X: input_key(KEY_S, down); break;          /* brake */
-    case SDL_CONTROLLER_BUTTON_Y: press(K_SHIFT, down); break;            /* boost */
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: press(K_SPACE, down); break; /* slide */
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: press(K_TAB, down); break;   /* look back */
     case SDL_CONTROLLER_BUTTON_BACK: press(K_CTRL, down); break;          /* camera */
@@ -67,7 +67,7 @@ static void pad_axis(int axis, int value) {
     int low = value < -16000, high = value > 16000;
     switch (axis) {
     case SDL_CONTROLLER_AXIS_LEFTX: press(K_LEFT, low); press(K_RIGHT, high); break;
-    case SDL_CONTROLLER_AXIS_LEFTY: press(K_UP, low); press(K_DOWN, high); break;
+    case SDL_CONTROLLER_AXIS_RIGHTY: press(K_UP, low); press(K_DOWN, high); break; /* pitch */
     case SDL_CONTROLLER_AXIS_TRIGGERRIGHT: input_key(KEY_W, high); break; /* thrust */
     case SDL_CONTROLLER_AXIS_TRIGGERLEFT: input_key(KEY_S, high); break;  /* brake */
     }
@@ -87,9 +87,12 @@ static void log_input(const SDL_Event *e) {
     static signed char last_axis[SDL_CONTROLLER_AXIS_MAX];
     if (left <= 0) return;
     switch (e->type) {
-    case SDL_JOYDEVICEADDED:
+    case SDL_JOYDEVICEADDED: {
+        SDL_Joystick *j = SDL_JoystickOpen(e->jdevice.which);
+        if (j) { fprintf(stderr, "input: %d axes, %d hats, %d buttons\n", SDL_JoystickNumAxes(j), SDL_JoystickNumHats(j), SDL_JoystickNumButtons(j)); SDL_JoystickClose(j); }
         fprintf(stderr, "input: device '%s', recognised as gamepad: %d\n", SDL_JoystickNameForIndex(e->jdevice.which), (int)SDL_IsGameController(e->jdevice.which));
         break;
+    }
     case SDL_KEYDOWN: case SDL_KEYUP:
         fprintf(stderr, "input: key scancode=%d android-or-sdl sym=0x%x %s\n", (int)e->key.keysym.scancode, (unsigned)e->key.keysym.sym, e->type == SDL_KEYDOWN ? "down" : "up");
         break;
