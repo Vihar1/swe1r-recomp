@@ -104,6 +104,10 @@ static void log_input(const SDL_Event *e) {
         break;
     }
     case SDL_JOYBUTTONDOWN: fprintf(stderr, "input: raw button %d\n", e->jbutton.button); break;
+    case SDL_JOYAXISMOTION:
+        if (e->jaxis.value < 24000 && e->jaxis.value > -24000) return;
+        { static unsigned seen; if (seen & (1u << (e->jaxis.axis & 31))) return; seen |= 1u << (e->jaxis.axis & 31); }
+        fprintf(stderr, "input: raw axis %d moved\n", e->jaxis.axis); break;
     case SDL_JOYHATMOTION: fprintf(stderr, "input: raw hat %d\n", e->jhat.value); break;
     default: return;
     }
@@ -236,6 +240,7 @@ int main(int argc, char **argv) {
 
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) { fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); _exit(1); }
     if (!open_screen()) return fail("Could not open the screen. See log.txt.");
 

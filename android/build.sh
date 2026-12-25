@@ -30,6 +30,26 @@ s = s.replace('minSdkVersion 19', 'applicationId "org.swe1r.port"\n        minSd
 assert 'PORT_ROOT' in s and "path 'jni/CMakeLists.txt'" in s and 'org.swe1r.port' in s, 'SDL template changed'
 open(p, 'w').write(s)
 PY
+
+# Controller sticks, triggers and D-pad are "motion" events, which Android gives only to the focused
+# view; SDL listens on its surface alone. Hand them to SDL from the activity instead.
+python3 - <<'PY'
+p = 'app/src/main/java/org/libsdl/app/SDLActivity.java'; s = open(p).read()
+anchor = '    @Override\n    public boolean dispatchKeyEvent(KeyEvent event) {'
+assert s.count(anchor) == 1, 'SDL template changed'
+s = s.replace(anchor, """    @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
+        if ((event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK
+                && event.getActionMasked() == android.view.MotionEvent.ACTION_MOVE) {
+            SDLControllerManager.handleJoystickMotionEvent(event);
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+""" + anchor)
+open(p, 'w').write(s)
+PY
 [ "${STAGE_ONLY:-}" = 1 ] && exit 0
 chmod +x gradlew
 ./gradlew assembleDebug --no-daemon
