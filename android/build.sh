@@ -31,31 +31,31 @@ assert 'PORT_ROOT' in s and "path 'jni/CMakeLists.txt'" in s and 'org.swe1r.port
 open(p, 'w').write(s)
 PY
 
-# Controller sticks, triggers and D-pad are "motion" events, which Android gives only to the focused
-# view; SDL listens on its surface alone. Hand them to SDL from the activity instead.
+# Controller sticks, triggers and D-pad are "motion" events. Android delivers them to the activity,
+# but they never came out of SDL on a OnePlus 9, so the activity hands the values to the game itself.
 python3 - <<'PY'
 p = 'app/src/main/java/org/libsdl/app/SDLActivity.java'; s = open(p).read()
 anchor = '    @Override\n    public boolean dispatchKeyEvent(KeyEvent event) {'
 assert s.count(anchor) == 1, 'SDL template changed'
-s = s.replace(anchor, """    @Override
+s = s.replace(anchor, """    public static native void nativeSweAxes(float steer, float pitch, float brake, float thrust, float hatX, float hatY);
+
+    @Override
     public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
-        if (motionLogged < 80 && (motionSkip++ % 10) == 0) {
-            motionLogged++;
-            StringBuilder b = new StringBuilder("motion source=0x" + Integer.toHexString(event.getSource()) + " action=" + event.getActionMasked());
-            int[] axes = { 0, 1, 11, 14, 15, 16, 17, 18, 22, 23 }; /* X Y Z RZ HAT_X HAT_Y LTRIGGER RTRIGGER GAS BRAKE */
-            for (int a : axes) b.append(" a").append(a).append('=').append(Math.round(event.getAxisValue(a) * 100));
-            android.util.Log.i("SWE1R", b.toString());
-        }
-        if ((event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK
+        if (!mBrokenLibraries
+                && (event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK
                 && event.getActionMasked() == android.view.MotionEvent.ACTION_MOVE) {
-            SDLControllerManager.handleJoystickMotionEvent(event);
+            nativeSweAxes(event.getAxisValue(android.view.MotionEvent.AXIS_X),
+                    event.getAxisValue(android.view.MotionEvent.AXIS_RZ),
+                    Math.max(event.getAxisValue(android.view.MotionEvent.AXIS_LTRIGGER), event.getAxisValue(android.view.MotionEvent.AXIS_BRAKE)),
+                    Math.max(event.getAxisValue(android.view.MotionEvent.AXIS_RTRIGGER), event.getAxisValue(android.view.MotionEvent.AXIS_GAS)),
+                    event.getAxisValue(android.view.MotionEvent.AXIS_HAT_X),
+                    event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y));
             return true;
         }
         return super.dispatchGenericMotionEvent(event);
     }
 
 """ + anchor)
-s = s.replace("    public boolean dispatchGenericMotionEvent(", "    private int motionLogged, motionSkip;\n\n    @Override\n    public boolean dispatchGenericMotionEvent(", 1).replace("    @Override\n    private int motionLogged", "    private int motionLogged",1)
 open(p, 'w').write(s)
 PY
 [ "${STAGE_ONLY:-}" = 1 ] && exit 0

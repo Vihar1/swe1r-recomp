@@ -63,13 +63,30 @@ static void pad_button(int button, int down) {
     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: press(K_RIGHT, down); break;
     }
 }
-static void pad_axis(int axis, int value) {
-    int low = value < -16000, high = value > 16000;
-    switch (axis) {
-    case SDL_CONTROLLER_AXIS_LEFTX: press(K_LEFT, low); press(K_RIGHT, high); break;
-    case SDL_CONTROLLER_AXIS_RIGHTY: press(K_UP, low); press(K_DOWN, high); break; /* pitch */
-    case SDL_CONTROLLER_AXIS_TRIGGERRIGHT: input_key(KEY_W, high); break; /* thrust */
-    case SDL_CONTROLLER_AXIS_TRIGGERLEFT: input_key(KEY_S, high); break;  /* brake */
+/* Sticks, triggers and D-pad, sent by the activity from Android's UI thread (see build.sh).
+   Values are -1..1, triggers 0..1. The game thread picks them up in apply_axes(). */
+static volatile float axis_steer, axis_pitch, axis_brake, axis_thrust, axis_hat_x, axis_hat_y;
+
+__attribute__((visibility("default"))) void Java_org_libsdl_app_SDLActivity_nativeSweAxes(
+    void *env, void *cls, float steer, float pitch, float brake, float thrust, float hat_x, float hat_y) {
+    axis_steer = steer; axis_pitch = pitch; axis_brake = brake; axis_thrust = thrust;
+    axis_hat_x = hat_x; axis_hat_y = hat_y;
+}
+
+/* Only changes are reported, so a resting stick never releases a key held on a button. */
+static void apply_axes(void) {
+    static int held[6];
+    int now[6] = {
+        axis_steer < -0.4f || axis_hat_x < -0.5f, axis_steer > 0.4f || axis_hat_x > 0.5f,
+        axis_pitch < -0.4f || axis_hat_y < -0.5f, axis_pitch > 0.4f || axis_hat_y > 0.5f,
+        axis_brake > 0.4f, axis_thrust > 0.3f,
+    };
+    for (int i = 0; i < 6; i++) {
+        if (now[i] == held[i]) continue;
+        held[i] = now[i];
+        if (i < 4) press((const int[]){ K_LEFT, K_RIGHT, K_UP, K_DOWN }[i], now[i]);
+        else if (i == 4) input_key(KEY_S, now[i]);
+        else input_key(KEY_W, now[i]);
     }
 }
 
@@ -144,9 +161,9 @@ static void pump(void) {
         case SDL_CONTROLLERDEVICEADDED: SDL_GameControllerOpen(e.cdevice.which); break;
         case SDL_CONTROLLERBUTTONDOWN:
         case SDL_CONTROLLERBUTTONUP: pad_button(e.cbutton.button, e.type == SDL_CONTROLLERBUTTONDOWN); break;
-        case SDL_CONTROLLERAXISMOTION: pad_axis(e.caxis.axis, e.caxis.value); break;
         }
     }
+    apply_axes();
     /* show the on-screen keyboard while the game has a text field open */
     static int typing;
     if (swrUI_IsTextEntryActive() != typing) {
