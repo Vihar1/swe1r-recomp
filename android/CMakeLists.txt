@@ -7,7 +7,7 @@ list(TRANSFORM SOURCES PREPEND ${PORT_ROOT}/)
 add_library(game OBJECT ${SOURCES}
     ${PORT_ROOT}/build/owned/globals_owned.c
     ${PORT_ROOT}/headless/crt.c ${PORT_ROOT}/headless/stubs.c
-    ${PORT_ROOT}/headless/video.c ${PORT_ROOT}/headless/render.c ${PORT_ROOT}/headless/input.c)
+    ${PORT_ROOT}/headless/video.c ${PORT_ROOT}/headless/render.c ${PORT_ROOT}/headless/input.c ${PORT_ROOT}/headless/audio.c)
 set_target_properties(game PROPERTIES POSITION_INDEPENDENT_CODE ON C_STANDARD 11 C_EXTENSIONS ON)
 target_include_directories(game PRIVATE ${PORT_ROOT}/compat ${PORT_ROOT}/src ${PORT_ROOT}/src/generated
     ${PORT_ROOT}/standalone ${PORT_ROOT}/build/owned)

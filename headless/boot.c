@@ -8,6 +8,7 @@
 #include "Main/swrMain.h"
 #include "Main/swrMain2.h"
 #include "input.h"
+#include "audio.h"
 #include <string.h>
 
 static void scripted(int frame) {
@@ -20,9 +21,9 @@ static void scripted(int frame) {
 
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
-    static char cmdline[64] = "-s"; /* the game's own no-sound switch: audio is not ported yet */
+    static char cmdline[64] = "";
     printf("startup returned %d\n", Main_Startup(cmdline));
     int frames = argc > 1 ? atoi(argv[1]) : 0;
-    for (int i = 0; i < frames; i++) { printf("frame %d\n", i); scripted(i); swrMain2_GuiAdvance(); usleep(16000); }
+    for (int i = 0; i < frames; i++) { printf("frame %d\n", i); scripted(i); swrMain2_GuiAdvance(); audio_update(); if (getenv("SOUND")) { static FILE *out; static int16_t pcm[2 * 736]; if (!out) out = fopen(getenv("SOUND"), "wb"); audio_mix(pcm, 736, 44100); fwrite(pcm, 4, 736, out); } usleep(16000); }
     return 0;
 }

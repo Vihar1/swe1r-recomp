@@ -7,6 +7,7 @@
 #include <signal.h>
 #include "input.h"
 #include "gpu.h"
+#include "audio.h"
 #include <GLES2/gl2.h>
 
 int gles_init(int width, int height);
@@ -132,6 +133,23 @@ static void log_input(const SDL_Event *e) {
     default: return;
     }
     left--;
+}
+
+static int sound_rate = 44100;
+static void SDLCALL sound_callback(void *unused, Uint8 *stream, int len) {
+    audio_mix((int16_t *)stream, len / 4, sound_rate);
+}
+static int open_sound(void) {
+    SDL_AudioSpec want = { 0 }, have;
+    want.freq = 44100; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024; want.callback = sound_callback;
+    SDL_AudioDeviceID device = 0;
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) == 0)
+        device = SDL_OpenAudioDevice(NULL, 0, &want, &have, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
+    if (!device) { fprintf(stderr, "no sound: %s\n", SDL_GetError()); return 0; }
+    sound_rate = have.freq;
+    SDL_PauseAudioDevice(device, 0);
+    fprintf(stderr, "sound: %d Hz\n", have.freq);
+    return 1;
 }
 
 static void pump(void) {
@@ -271,7 +289,8 @@ int main(int argc, char **argv) {
     }
 
     SDL_StopTextInput(); /* SDL starts with it on */
-    static char cmdline[] = "-s"; /* no sound yet */
+    static char with_sound[] = "", silent[] = "-s"; /* -s: the game's own no-sound switch */
+    char *cmdline = open_sound() ? with_sound : silent;
     if (!Main_Startup(cmdline)) return fail("The game's startup failed. See log.txt.");
     game_thread = pthread_self();
     SDL_AddEventWatch(watch_app_state, NULL);
@@ -284,6 +303,7 @@ int main(int argc, char **argv) {
         static unsigned loops;
         if (++loops <= 3 || loops % 300 == 0) fprintf(stderr, "loop %u, frames shown %u\n", loops, presented);
         swrMain2_GuiAdvance();
+        audio_update();
         Uint32 spent = SDL_GetTicks() - start;
         if (spent < 16) SDL_Delay(16 - spent);
     }
