@@ -7,13 +7,16 @@
 #include <windows.h>
 #include "types.h"
 #include "globals.h"
+#include "gpu.h"
 
 #define W 640
 #define H 480
 static uint8_t fb[H][W][3];
 static float zb[H][W];
 static long triangles;
-typedef struct { int w, h; uint8_t *rgba; } Tex;
+typedef GpuTex Tex;
+const GpuBackend *gpu_backend;
+static int drawn; /* anything since the last flip? */
 
 static unsigned chan(uint32_t v, int bits, int shift) {
     if (bits <= 0) return 255;
@@ -32,7 +35,7 @@ void std3D_AllocSystemTexture(tSystemTexture *t, tVBuffer **buf, unsigned levels
     int w = b->rasterInfo.width, h = b->rasterInfo.height, n = c->bpp / 8;
     if (w <= 0 || h <= 0 || n <= 0 || !b->pPixels) return;
     Tex *x = malloc(sizeof *x);
-    x->w = w; x->h = h; x->rgba = malloc((size_t)w * h * 4);
+    x->w = w; x->h = h; x->gpu_id = 0; x->rgba = malloc((size_t)w * h * 4);
     for (int y = 0; y < h; y++)
         for (int i = 0; i < w; i++) {
             uint32_t v = 0;
@@ -91,7 +94,12 @@ static void triangle(const Tex *t, int state, const D3DTLVERTEX *a, const D3DTLV
         }
 }
 void std3D_DrawRenderList(LPDIRECT3DTEXTURE2 tex, Std3DRenderState state, LPD3DTLVERTEX v, int nv, LPWORD idx, int ni) {
-    if (getenv("DRAWLOG")) { const Tex *t = (const Tex *)tex; fprintf(stderr, "draw nv=%d ni=%d state=%x tex=%dx%d v0=(%.0f,%.0f z=%g rhw=%g col=%08x uv=%.2f,%.2f) v2=(%.0f,%.0f)\n", nv, ni, state, t ? t->w : 0, t ? t->h : 0, v->sx, v->sy, v->sz, v->rhw, (unsigned)v->color, v->tu, v->tv, v[2].sx, v[2].sy); }
+    drawn = 1;
+    if (gpu_backend) {
+        gpu_backend->draw((Tex *)tex, !!(state & STD3D_RS_TEX_CLAMP_U), !!(state & STD3D_RS_TEX_CLAMP_V),
+                          !(state & STD3D_RS_ZWRITE_DISABLED), v, idx, ni);
+        return;
+    }
     for (int i = 0; i + 2 < ni; i += 3) triangle((const Tex *)tex, state, &v[idx[i]], &v[idx[i + 1]], &v[idx[i + 2]]);
 }
 /* Headless default: save every 50th frame. The Android app replaces this. */
@@ -103,9 +111,17 @@ __attribute__((weak)) void platform_present(const uint8_t *rgb, int w, int h) {
     fprintf(f, "P6\n%d %d\n255\n", w, h); fwrite(rgb, 3, (size_t)w * h, f); fclose(f);
     printf("saved %s, %ld triangles so far\n", name, triangles);
 }
-void std3D_EndScene(void) {
+/* The game opens and closes several "scenes" in one frame, so a scene's end shows nothing. */
+void std3D_EndScene(void) {}
+
+/* The real end of a frame (the DirectDraw flip). */
+int stdDisplay_Update(void) {
+    if (!drawn) return 0; /* loading code flips without drawing: keep the last picture */
+    drawn = 0;
+    if (gpu_backend) { gpu_backend->present(); return 0; }
     platform_present(&fb[0][0][0], W, H);
     clear();
+    return 0;
 }
 
 /* the 16-bit formats a Direct3D card of the time offered; the game writes texels to match */

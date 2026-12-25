@@ -1,0 +1,96 @@
+/* OpenGL ES renderer: the game hands over already-projected screen-space triangles. */
+#include <GLES2/gl2.h>
+#include <math.h>
+#include <stdio.h>
+#include "gpu.h"
+
+static GLuint program, white;
+static int vp_x, vp_y, vp_w, vp_h;
+
+static const char *vs =
+    "attribute vec4 a_pos; attribute vec4 a_color; attribute vec2 a_uv;\n"
+    "varying vec4 v_color; varying vec2 v_uv;\n"
+    "void main() {\n"
+    "  float rhw = max(a_pos.w, 0.000001);\n"
+    "  vec3 ndc = vec3(a_pos.x / 320.0 - 1.0, 1.0 - a_pos.y / 240.0, 2.0 / (1.0 + rhw) - 1.0);\n" /* nearer = larger rhw */
+    "  gl_Position = vec4(ndc, 1.0) / rhw;\n" /* w = 1/rhw keeps textures perspective-correct */
+    "  v_color = a_color.bgra; v_uv = a_uv;\n"
+    "}\n";
+static const char *fs =
+    "precision mediump float;\n"
+    "uniform sampler2D u_tex; varying vec4 v_color; varying vec2 v_uv;\n"
+    "void main() {\n"
+    "  vec4 c = v_color * texture2D(u_tex, v_uv);\n"
+    "  if (c.a <= 0.01) discard;\n"
+    "  gl_FragColor = c;\n"
+    "}\n";
+
+static GLuint shader(GLenum type, const char *src) {
+    GLuint s = glCreateShader(type);
+    glShaderSource(s, 1, &src, NULL);
+    glCompileShader(s);
+    GLint ok; glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    if (!ok) { char log[512]; glGetShaderInfoLog(s, sizeof log, NULL, log); fprintf(stderr, "shader: %s\n", log); }
+    return s;
+}
+
+static void clear(void) {
+    glDisable(GL_SCISSOR_TEST);
+    glDepthMask(GL_TRUE);
+    glClearColor(0, 0, 0, 1); glClearDepthf(1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_SCISSOR_TEST); /* keep geometry out of the side bars */
+}
+
+/* screen size in pixels: picture is 4:3, centered */
+int gles_init(int width, int height) {
+    vp_w = width; vp_h = width * 3 / 4;
+    if (vp_h > height) { vp_h = height; vp_w = height * 4 / 3; }
+    vp_x = (width - vp_w) / 2; vp_y = (height - vp_h) / 2;
+    program = glCreateProgram();
+    glAttachShader(program, shader(GL_VERTEX_SHADER, vs));
+    glAttachShader(program, shader(GL_FRAGMENT_SHADER, fs));
+    glBindAttribLocation(program, 0, "a_pos");
+    glBindAttribLocation(program, 1, "a_color");
+    glBindAttribLocation(program, 2, "a_uv");
+    glLinkProgram(program);
+    GLint ok; glGetProgramiv(program, GL_LINK_STATUS, &ok);
+    if (!ok) return 0;
+    glUseProgram(program);
+    for (int i = 0; i < 3; i++) glEnableVertexAttribArray(i);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    static const unsigned char pixel[4] = { 255, 255, 255, 255 };
+    glGenTextures(1, &white);
+    glBindTexture(GL_TEXTURE_2D, white);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glViewport(vp_x, vp_y, vp_w, vp_h);
+    glScissor(vp_x, vp_y, vp_w, vp_h);
+    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL);
+    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    clear();
+    return 1;
+}
+
+void gles_draw(GpuTex *t, int clamp_u, int clamp_v, int zwrite, const void *verts, const uint16_t *idx, int ni) {
+    if (!t) glBindTexture(GL_TEXTURE_2D, white);
+    else if (t->gpu_id) glBindTexture(GL_TEXTURE_2D, t->gpu_id);
+    else {
+        glGenTextures(1, &t->gpu_id);
+        glBindTexture(GL_TEXTURE_2D, t->gpu_id);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, t->w, t->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, t->rgba);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    }
+    if (t) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, clamp_u ? GL_CLAMP_TO_EDGE : GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, clamp_v ? GL_CLAMP_TO_EDGE : GL_REPEAT);
+    }
+    glDepthMask(zwrite ? GL_TRUE : GL_FALSE);
+    const char *v = verts;
+    glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 32, v);
+    glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, v + 16);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 32, v + 24);
+    glDrawElements(GL_TRIANGLES, ni, GL_UNSIGNED_SHORT, idx);
+}
+void gles_clear(void) { clear(); }

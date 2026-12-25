@@ -6,13 +6,18 @@
 #include <pthread.h>
 #include <signal.h>
 #include "input.h"
+#include "gpu.h"
+#include <GLES2/gl2.h>
+
+int gles_init(int width, int height);
+void gles_draw(GpuTex *, int, int, int, const void *, const uint16_t *, int);
+void gles_clear(void);
 
 int Main_Startup(char *cmdline);
 void swrMain2_GuiAdvance(void);
 int swrUI_IsTextEntryActive(void);
 
-static SDL_Renderer *renderer;
-static SDL_Texture *screen;
+static SDL_Window *window;
 
 static void quit(int code);
 
@@ -67,6 +72,14 @@ static void pad_axis(int axis, int value) {
     }
 }
 
+static void touch(int x, int y) {
+    int w, h;
+    SDL_GetWindowSize(window, &w, &h);
+    int pw = w, ph = w * 3 / 4;
+    if (ph > h) { ph = h; pw = h * 4 / 3; }
+    input_pointer((x - (w - pw) / 2) * 640 / pw, (y - (h - ph) / 2) * 480 / ph);
+}
+
 static void pump(void) {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
@@ -83,11 +96,11 @@ static void pump(void) {
                 if (keys[k].sc == sc) press(k, down);
             break;
         }
-        /* touches arrive as mouse events, already in 640x480 coordinates */
-        case SDL_MOUSEMOTION: input_pointer(e.motion.x, e.motion.y); break;
+        /* touches arrive as mouse events */
+        case SDL_MOUSEMOTION: touch(e.motion.x, e.motion.y); break;
         case SDL_MOUSEBUTTONDOWN:
         case SDL_MOUSEBUTTONUP:
-            input_pointer(e.button.x, e.button.y);
+            touch(e.button.x, e.button.y);
             input_button(e.type == SDL_MOUSEBUTTONDOWN);
             break;
         case SDL_CONTROLLERDEVICEADDED: SDL_GameControllerOpen(e.cdevice.which); break;
@@ -104,36 +117,19 @@ static void pump(void) {
     }
 }
 
-void platform_present(const uint8_t *rgb, int w, int h);
-
 static unsigned presented;
 
-/* diagnostics: what did the game draw, and did SDL accept it? */
-static void report(const uint8_t *rgb, int w, int h, int rc_update, int rc_copy) {
-    unsigned lit = 0;
-    for (int i = 0; i < w * h; i++)
-        if (rgb[3 * i] | rgb[3 * i + 1] | rgb[3 * i + 2]) lit++;
-    int ow = 0, oh = 0;
-    SDL_GetRendererOutputSize(renderer, &ow, &oh);
-    fprintf(stderr, "frame %u: %u lit pixels, update=%d copy=%d screen=%dx%d error='%s'\n",
-            presented, lit, rc_update, rc_copy, ow, oh, SDL_GetError());
-    if (presented >= 100 && lit) {
-        FILE *f = fopen("frame.ppm", "wb");
-        if (f) { fprintf(f, "P6\n%d %d\n255\n", w, h); fwrite(rgb, 3, (size_t)w * h, f); fclose(f); }
+static void present(void) {
+    SDL_GL_SwapWindow(window);
+    gles_clear();
+    if (++presented % 300 == 0) {
+        static Uint32 last;
+        Uint32 now = SDL_GetTicks();
+        fprintf(stderr, "frames %u, %.1f per second, GL error 0x%x\n", presented, 300000.0 / (now - last), glGetError());
+        last = now;
     }
 }
-
-void platform_present(const uint8_t *rgb, int w, int h) {
-    static uint32_t argb[640 * 480];
-    for (int i = 0; i < w * h; i++)
-        argb[i] = 0xff000000u | (uint32_t)rgb[3 * i] << 16 | (uint32_t)rgb[3 * i + 1] << 8 | rgb[3 * i + 2];
-    int rc_update = SDL_UpdateTexture(screen, NULL, argb, w * 4);
-    SDL_RenderClear(renderer);
-    int rc_copy = SDL_RenderCopy(renderer, screen, NULL, NULL);
-    SDL_RenderPresent(renderer);
-    ++presented;
-    if (presented <= 3 || presented % 100 == 0) report(rgb, w, h, rc_update, rc_copy);
-}
+static const GpuBackend backend = { gles_draw, present };
 
 /* Always end the whole process: Android keeps it alive after main returns, and the next launch
    would inherit SDL's old window ("only one window") and the game's old global variables. */
@@ -148,30 +144,27 @@ static int fail(const char *text) {
     return 1;
 }
 
-/* Creates the window and renderer, logging every failure; tries a few settings and waits
-   for Android to hand over the surface. */
+/* Creates the window and GL context, logging every failure; waits for Android's surface. */
 static int open_screen(void) {
-    static const Uint32 flags[] = { SDL_WINDOW_FULLSCREEN_DESKTOP, SDL_WINDOW_FULLSCREEN, SDL_WINDOW_SHOWN };
-    SDL_Window *window = NULL;
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3); /* textures of any size may repeat */
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     for (int attempt = 0; !window && attempt < 15; attempt++) {
-        window = SDL_CreateWindow("SWE1 Racer", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 640, 480, flags[attempt % 3]);
+        window = SDL_CreateWindow("SWE1 Racer", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 640, 480,
+                                  SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN_DESKTOP);
         if (window) break;
-        fprintf(stderr, "window attempt %d (flags 0x%x): %s\n", attempt, (unsigned)flags[attempt % 3], SDL_GetError());
+        fprintf(stderr, "window attempt %d: %s\n", attempt, SDL_GetError());
         SDL_PumpEvents();
         SDL_Delay(200);
     }
-    if (!window) return 0;
-    renderer = SDL_CreateRenderer(window, -1, 0);
-    if (!renderer) {
-        fprintf(stderr, "default renderer: %s\n", SDL_GetError());
-        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
-    }
-    if (!renderer) { fprintf(stderr, "software renderer: %s\n", SDL_GetError()); return 0; }
-    SDL_RenderSetLogicalSize(renderer, 640, 480);
-    screen = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 480);
-    if (!screen) { fprintf(stderr, "screen texture: %s\n", SDL_GetError()); return 0; }
-    SDL_RendererInfo info;
-    if (SDL_GetRendererInfo(renderer, &info) == 0) fprintf(stderr, "screen ready, renderer %s\n", info.name);
+    if (!window || !SDL_GL_CreateContext(window)) { fprintf(stderr, "GL context: %s\n", SDL_GetError()); return 0; }
+    SDL_GL_SetSwapInterval(1);
+    int w, h;
+    SDL_GL_GetDrawableSize(window, &w, &h);
+    fprintf(stderr, "screen %dx%d, GPU %s, %s\n", w, h, (const char *)glGetString(GL_RENDERER), (const char *)glGetString(GL_VERSION));
+    if (!gles_init(w, h)) { fprintf(stderr, "shader setup failed\n"); return 0; }
+    gpu_backend = &backend;
     return 1;
 }
 

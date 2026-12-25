@@ -90,7 +90,6 @@ int stdDisplay_FillMainSurface(void) { static int seen; if (!seen++) fputs("stub
 int stdDisplay_FlushText(void) { static int seen; if (!seen++) fputs("stub: stdDisplay_FlushText\n", stderr); return 0; }
 int stdDisplay_SaveScreen(void) { static int seen; if (!seen++) fputs("stub: stdDisplay_SaveScreen\n", stderr); return 0; }
 int stdDisplay_Shutdown(void) { static int seen; if (!seen++) fputs("stub: stdDisplay_Shutdown\n", stderr); return 0; }
-int stdDisplay_Update(void) { static int seen; if (!seen++) fputs("stub: stdDisplay_Update\n", stderr); return 0; }
 int stdDisplay_VBufferConvertColorFormat(void) { static int seen; if (!seen++) fputs("stub: stdDisplay_VBufferConvertColorFormat\n", stderr); return 0; }
 int stdFileUtil_DelTree(void) { static int seen; if (!seen++) fputs("stub: stdFileUtil_DelTree\n", stderr); return 0; }
 int wuRegistry_GetInt(void) { static int seen; if (!seen++) fputs("stub: wuRegistry_GetInt\n", stderr); return 0; }
