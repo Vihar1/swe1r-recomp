@@ -57,6 +57,7 @@ static void pad_button(int button, int down) {
     case SDL_CONTROLLER_BUTTON_Y: press(K_TAB, down); break;              /* look back */
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: press(K_SPACE, down); break; /* slide */
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: press(K_SHIFT, down); break; /* boost */
+    case SDL_CONTROLLER_BUTTON_RIGHTSTICK: input_key(0x12, 'E', down); break; /* special */
     case SDL_CONTROLLER_BUTTON_BACK: press(K_CTRL, down); break;          /* camera */
     case SDL_CONTROLLER_BUTTON_DPAD_UP: press(K_UP, down); break;
     case SDL_CONTROLLER_BUTTON_DPAD_DOWN: press(K_DOWN, down); break;
@@ -66,12 +67,12 @@ static void pad_button(int button, int down) {
 }
 /* Sticks, triggers and D-pad, sent by the activity from Android's UI thread (see build.sh).
    Values are -1..1, triggers 0..1. The game thread picks them up in apply_axes(). */
-static volatile float axis_steer, axis_pitch, axis_brake, axis_thrust, axis_hat_x, axis_hat_y;
+static volatile float axis_steer, axis_pitch, axis_brake, axis_thrust, axis_hat_x, axis_hat_y, axis_roll;
 
 __attribute__((visibility("default"))) void Java_org_libsdl_app_SDLActivity_nativeSweAxes(
-    void *env, void *cls, float steer, float pitch, float brake, float thrust, float hat_x, float hat_y) {
+    void *env, void *cls, float steer, float pitch, float brake, float thrust, float hat_x, float hat_y, float roll) {
     axis_steer = steer; axis_pitch = pitch; axis_brake = brake; axis_thrust = thrust;
-    axis_hat_x = hat_x; axis_hat_y = hat_y;
+    axis_hat_x = hat_x; axis_hat_y = hat_y; axis_roll = roll;
 }
 
 /* Stick position to steering amount: a small dead zone, then gentle near the middle. */
@@ -91,18 +92,21 @@ static void apply_axes(void) {
     input_strength(keys[K_UP].dik, axis_hat_y < -0.5f ? 1.0f : deflection(-axis_pitch));
     input_strength(keys[K_DOWN].dik, axis_hat_y > 0.5f ? 1.0f : deflection(axis_pitch));
 
-    static int held[6];
-    int now[6] = {
+    static int held[8];
+    int now[8] = {
         axis_steer < -0.4f || axis_hat_x < -0.5f, axis_steer > 0.4f || axis_hat_x > 0.5f,
         axis_pitch < -0.4f || axis_hat_y < -0.5f, axis_pitch > 0.4f || axis_hat_y > 0.5f,
         axis_brake > 0.4f, axis_thrust > 0.3f,
+        axis_roll < -0.6f, axis_roll > 0.6f, /* a firm push, so pitching does not roll by accident */
     };
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 8; i++) {
         if (now[i] == held[i]) continue;
         held[i] = now[i];
         if (i < 4) press((const int[]){ K_LEFT, K_RIGHT, K_UP, K_DOWN }[i], now[i]);
         else if (i == 4) input_key(KEY_S, now[i]);
-        else input_key(KEY_W, now[i]);
+        else if (i == 5) input_key(KEY_W, now[i]);
+        else if (i == 6) input_key(0x1E, 'A', now[i]); /* roll left */
+        else input_key(0x20, 'D', now[i]);             /* roll right */
     }
 }
 

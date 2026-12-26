@@ -6,8 +6,7 @@
 
 ## Controls
 - [ ] Confirm proportional steering and pitch on the phone; adjust the stick curve if needed
-- [ ] Roll on right stick left/right
-- [ ] Button for the "Special" action
+- [ ] Confirm roll (right stick left/right) and Special (right stick click) on the phone
 - [ ] Touch controls for driving (touch only works in menus)
 - [ ] Controller rumble
 
@@ -17,7 +16,7 @@
 - [ ] Check the flickering seen on vehicle selection is gone with the new renderer
 
 ## Installing and data
-- [ ] Sign builds with a fixed key, so updates install over the old app without losing saves
+- [ ] Confirm that an update installs over the old app and keeps saves (fixed signing key added)
 - [ ] Get game files in without adb (import from Download)
 
 ## Testing and cleanup

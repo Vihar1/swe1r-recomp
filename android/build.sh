@@ -27,6 +27,10 @@ s = re.sub(r"ndkBuild \{\s*arguments \"APP_PLATFORM=android-19\"\s*abiFilters [^
            'cmake {\n                arguments "-DANDROID_PLATFORM=android-21", "-DPORT_ROOT=%s"\n                abiFilters \'armeabi-v7a\'\n            }' % sys.argv[1], s, count=1)
 s = re.sub(r"ndkBuild \{\s*path 'jni/Android.mk'\s*\}", "cmake {\n                path 'jni/CMakeLists.txt'\n            }", s, count=1)
 s = s.replace('minSdkVersion 19', 'applicationId "org.swe1r.port"\n        minSdkVersion 21', 1)
+# one fixed signing key, so a new build installs over the old one and keeps saves and game files
+assert s.count('android {\n') == 1, 'SDL template changed'
+s = s.replace('android {\n', 'android {\n    signingConfigs {\n        debug {\n            storeFile file("%s/android/debug.keystore")\n'
+              '            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }\n' % sys.argv[1], 1)
 assert 'PORT_ROOT' in s and "path 'jni/CMakeLists.txt'" in s and 'org.swe1r.port' in s, 'SDL template changed'
 open(p, 'w').write(s)
 PY
@@ -37,7 +41,7 @@ python3 - <<'PY'
 p = 'app/src/main/java/org/libsdl/app/SDLActivity.java'; s = open(p).read()
 anchor = '    @Override\n    public boolean dispatchKeyEvent(KeyEvent event) {'
 assert s.count(anchor) == 1, 'SDL template changed'
-s = s.replace(anchor, """    public static native void nativeSweAxes(float steer, float pitch, float brake, float thrust, float hatX, float hatY);
+s = s.replace(anchor, """    public static native void nativeSweAxes(float steer, float pitch, float brake, float thrust, float hatX, float hatY, float roll);
 
     @Override
     public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
@@ -49,7 +53,8 @@ s = s.replace(anchor, """    public static native void nativeSweAxes(float steer
                     Math.max(event.getAxisValue(android.view.MotionEvent.AXIS_LTRIGGER), event.getAxisValue(android.view.MotionEvent.AXIS_BRAKE)),
                     Math.max(event.getAxisValue(android.view.MotionEvent.AXIS_RTRIGGER), event.getAxisValue(android.view.MotionEvent.AXIS_GAS)),
                     event.getAxisValue(android.view.MotionEvent.AXIS_HAT_X),
-                    event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y));
+                    event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y),
+                    event.getAxisValue(android.view.MotionEvent.AXIS_Z));
             return true;
         }
         return super.dispatchGenericMotionEvent(event);
