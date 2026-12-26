@@ -6,7 +6,7 @@
 
 ## Controls
 - [ ] Confirm proportional steering and pitch on the phone; adjust the stick curve if needed
-- [ ] Confirm roll (right stick left/right) and Special (right stick click) on the phone
+- [ ] Confirm Special (right stick click) on the phone
 - [ ] Touch controls for driving (touch only works in menus)
 - [ ] Controller rumble
 
@@ -14,6 +14,9 @@
 - [ ] Intro videos and cutscenes (currently skipped)
 - [ ] Widescreen instead of 4:3 with black side bars
 - [ ] Check the flickering seen on vehicle selection is gone with the new renderer
+- [ ] Confirm shadows, fog and sky color on the phone
+- [ ] Compare skyboxes and wall textures with the PC game (white streaks on canyon walls)
+- [ ] Find out why shadow textures need inverting here (worked around in render.c)
 
 ## Installing and data
 - [ ] Confirm that an update installs over the old app and keeps saves (fixed signing key added)

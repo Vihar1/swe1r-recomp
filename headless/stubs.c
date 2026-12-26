@@ -5,9 +5,7 @@ int CoUninitialize(void) { static int seen; if (!seen++) fputs("stub: CoUninitia
 int CreateEventA(void) { static int seen; if (!seen++) fputs("stub: CreateEventA\n", stderr); return 0; }
 int CreateThread(void) { static int seen; if (!seen++) fputs("stub: CreateThread\n", stderr); return 0; }
 int DebugBreak(void) { static int seen; if (!seen++) fputs("stub: DebugBreak\n", stderr); return 0; }
-int Direct3d_ConfigFog(void) { static int seen; if (!seen++) fputs("stub: Direct3d_ConfigFog\n", stderr); return 0; }
 int Direct3d_IsLensflareCompatible(void) { static int seen; if (!seen++) fputs("stub: Direct3d_IsLensflareCompatible\n", stderr); return 0; }
-int Direct3d_SetFogMode(void) { static int seen; if (!seen++) fputs("stub: Direct3d_SetFogMode\n", stderr); return 0; }
 int DirectDraw_InitProgressBar(void) { static int seen; if (!seen++) fputs("stub: DirectDraw_InitProgressBar\n", stderr); return 0; }
 int DirectDraw_Shutdown(void) { static int seen; if (!seen++) fputs("stub: DirectDraw_Shutdown\n", stderr); return 0; }
 int EnterCriticalSection(void) { static int seen; if (!seen++) fputs("stub: EnterCriticalSection\n", stderr); return 0; }
@@ -81,7 +79,6 @@ int stdControl_SetAxisDeadzone(void) { static int seen; if (!seen++) fputs("stub
 int stdControl_SetMouseRange(void) { static int seen; if (!seen++) fputs("stub: stdControl_SetMouseRange\n", stderr); return 0; }
 int stdControl_Shutdown(void) { static int seen; if (!seen++) fputs("stub: stdControl_Shutdown\n", stderr); return 0; }
 int stdControl_Startup(void) { static int seen; if (!seen++) fputs("stub: stdControl_Startup\n", stderr); return 0; }
-int stdDisplay_BackBufferFill(void) { static int seen; if (!seen++) fputs("stub: stdDisplay_BackBufferFill\n", stderr); return 0; }
 int stdDisplay_ClearMode(void) { static int seen; if (!seen++) fputs("stub: stdDisplay_ClearMode\n", stderr); return 0; }
 int stdDisplay_Close(void) { static int seen; if (!seen++) fputs("stub: stdDisplay_Close\n", stderr); return 0; }
 int stdDisplay_FillMainSurface(void) { static int seen; if (!seen++) fputs("stub: stdDisplay_FillMainSurface\n", stderr); return 0; }

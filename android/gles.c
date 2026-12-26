@@ -5,23 +5,26 @@
 #include "gpu.h"
 
 static GLuint program, white;
+static GLint u_fog;
+static float sky[3];
 static int vp_x, vp_y, vp_w, vp_h;
 
 static const char *vs =
-    "attribute vec4 a_pos; attribute vec4 a_color; attribute vec2 a_uv;\n"
-    "varying vec4 v_color; varying vec2 v_uv;\n"
+    "attribute vec4 a_pos; attribute vec4 a_color; attribute vec2 a_uv; attribute vec4 a_spec;\n"
+    "varying vec4 v_color; varying vec2 v_uv; varying float v_fog;\n"
     "void main() {\n"
     "  float rhw = max(a_pos.w, 0.000001);\n"
     "  vec3 ndc = vec3(a_pos.x / 320.0 - 1.0, 1.0 - a_pos.y / 240.0, 2.0 / (1.0 + rhw) - 1.0);\n" /* nearer = larger rhw */
     "  gl_Position = vec4(ndc, 1.0) / rhw;\n" /* w = 1/rhw keeps textures perspective-correct */
-    "  v_color = a_color.bgra; v_uv = a_uv;\n"
+    "  v_color = a_color.bgra; v_uv = a_uv; v_fog = a_spec.a;\n"
     "}\n";
 static const char *fs =
     "precision mediump float;\n"
-    "uniform sampler2D u_tex; varying vec4 v_color; varying vec2 v_uv;\n"
+    "uniform sampler2D u_tex; uniform vec4 u_fog; varying vec4 v_color; varying vec2 v_uv; varying float v_fog;\n"
     "void main() {\n"
     "  vec4 c = v_color * texture2D(u_tex, v_uv);\n"
     "  if (c.a <= 0.01) discard;\n"
+    "  if (u_fog.a > 0.5) c.rgb = mix(u_fog.rgb, c.rgb, v_fog);\n"
     "  gl_FragColor = c;\n"
     "}\n";
 
@@ -35,11 +38,14 @@ static GLuint shader(GLenum type, const char *src) {
 }
 
 static void clear(void) {
-    glDisable(GL_SCISSOR_TEST);
     glDepthMask(GL_TRUE);
-    glClearColor(0, 0, 0, 1); glClearDepthf(1.0f);
+    glClearDepthf(1.0f);
+    glDisable(GL_SCISSOR_TEST); /* the whole screen black first: side bars */
+    glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glEnable(GL_SCISSOR_TEST); /* keep geometry out of the side bars */
+    glEnable(GL_SCISSOR_TEST); /* then the picture; also keeps geometry out of the bars */
+    glClearColor(sky[0], sky[1], sky[2], 1);
+    glClear(GL_COLOR_BUFFER_BIT);
 }
 
 /* Screen size in pixels: the picture is 4:3, centered. Call again whenever it may have changed:
@@ -63,11 +69,13 @@ int gles_init(int width, int height) {
     glBindAttribLocation(program, 0, "a_pos");
     glBindAttribLocation(program, 1, "a_color");
     glBindAttribLocation(program, 2, "a_uv");
+    glBindAttribLocation(program, 3, "a_spec");
     glLinkProgram(program);
     GLint ok; glGetProgramiv(program, GL_LINK_STATUS, &ok);
     if (!ok) return 0;
     glUseProgram(program);
-    for (int i = 0; i < 3; i++) glEnableVertexAttribArray(i);
+    for (int i = 0; i < 4; i++) glEnableVertexAttribArray(i);
+    u_fog = glGetUniformLocation(program, "u_fog");
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     static const unsigned char pixel[4] = { 255, 255, 255, 255 };
     glGenTextures(1, &white);
@@ -81,7 +89,8 @@ int gles_init(int width, int height) {
     return 1;
 }
 
-void gles_draw(GpuTex *t, int clamp_u, int clamp_v, int zwrite, const void *verts, const uint16_t *idx, int ni) {
+void gles_draw(GpuTex *t, int clamp_u, int clamp_v, int zwrite, const void *verts, const uint16_t *idx, int ni,
+               const uint8_t *fog) {
     if (!t) glBindTexture(GL_TEXTURE_2D, white);
     else if (t->gpu_id) glBindTexture(GL_TEXTURE_2D, t->gpu_id);
     else {
@@ -96,10 +105,16 @@ void gles_draw(GpuTex *t, int clamp_u, int clamp_v, int zwrite, const void *vert
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, clamp_v ? GL_CLAMP_TO_EDGE : GL_REPEAT);
     }
     glDepthMask(zwrite ? GL_TRUE : GL_FALSE);
+    if (fog) glUniform4f(u_fog, fog[0] / 255.0f, fog[1] / 255.0f, fog[2] / 255.0f, 1.0f);
+    else glUniform4f(u_fog, 0, 0, 0, 0);
     const char *v = verts;
+    glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, v + 20);
     glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 32, v);
     glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, v + 16);
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 32, v + 24);
     glDrawElements(GL_TRIANGLES, ni, GL_UNSIGNED_SHORT, idx);
 }
 void gles_clear(void) { clear(); }
+
+/* keeps the side bars black: the clear is limited to the picture */
+void gles_background(uint8_t r, uint8_t g, uint8_t b) { sky[0] = r / 255.0f; sky[1] = g / 255.0f; sky[2] = b / 255.0f; }

@@ -25,6 +25,27 @@ static unsigned chan(uint32_t v, int bits, int shift) {
 }
 
 void std3D_GetTextureFormat(StdColorFormatType, ColorInfo *, int *, LPDDCOLORKEY *);
+/* Shadow textures are greyscale masks that come out white and opaque AROUND the shape, so drawn in
+   a dark see-through color they paint the surrounding rectangle and leave the shape light. Make an
+   inverted copy for that case. Why the PC game does not need this is not known. */
+static Tex *shadow_version(const Tex *x) {
+    int n = x->w * x->h, clear = 0;
+    for (int i = 0; i < n; i++) {
+        const uint8_t *p = x->rgba + 4 * i;
+        if (p[0] != p[1] || p[1] != p[2] || p[2] != p[3]) return NULL; /* not a greyscale mask */
+        if (p[3] < 32) clear++;
+    }
+    int corners[4] = { 0, x->w - 1, (x->h - 1) * x->w, n - 1 };
+    for (int i = 0; i < 4; i++)
+        if (x->rgba[4 * corners[i] + 3] < 224) return NULL;
+    if (clear < n / 10) return NULL;
+    Tex *s = malloc(sizeof *s);
+    *s = *x; s->shadow = NULL; s->gpu_id = 0;
+    s->rgba = malloc((size_t)n * 4);
+    for (int i = 0; i < 4 * n; i++) s->rgba[i] = 255 - x->rgba[i];
+    return s;
+}
+
 void std3D_AllocSystemTexture(tSystemTexture *t, tVBuffer **buf, unsigned levels, StdColorFormatType format) {
     memset(t, 0, sizeof *t);
     tVBuffer *b = buf[0];
@@ -35,7 +56,7 @@ void std3D_AllocSystemTexture(tSystemTexture *t, tVBuffer **buf, unsigned levels
     int w = b->rasterInfo.width, h = b->rasterInfo.height, n = c->bpp / 8;
     if (w <= 0 || h <= 0 || n <= 0 || !b->pPixels) return;
     Tex *x = malloc(sizeof *x);
-    x->w = w; x->h = h; x->gpu_id = 0; x->rgba = malloc((size_t)w * h * 4);
+    x->w = w; x->h = h; x->gpu_id = 0; x->shadow = NULL; x->rgba = malloc((size_t)w * h * 4);
     for (int y = 0; y < h; y++)
         for (int i = 0; i < w; i++) {
             uint32_t v = 0;
@@ -46,13 +67,15 @@ void std3D_AllocSystemTexture(tSystemTexture *t, tVBuffer **buf, unsigned levels
             o[2] = chan(v, c->blueBPP, c->bluePosShift);
             o[3] = chan(v, c->alphaBPP, c->alphaPosShift);
         }
+    x->shadow = shadow_version(x);
     t->pD3DSrcTexture = (void *)x;
     t->textureSize = w * h * n;
 }
 void std3D_AddToTextureCache(tSystemTexture *t, StdColorFormatType format) { t->pD3DCachedTex = t->pD3DSrcTexture; }
 
+static uint8_t background[3], fog_rgb[3];
 static void clear(void) {
-    memset(fb, 0, sizeof fb);
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) memcpy(fb[y][x], background, 3);
     for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) zb[y][x] = 0.0f;
 }
 void std3D_StartScene(void) {}
@@ -93,14 +116,32 @@ static void triangle(const Tex *t, int state, const D3DTLVERTEX *a, const D3DTLV
             if (alpha > 0.9f && !(state & STD3D_RS_ZWRITE_DISABLED)) zb[y][x] = w;
         }
 }
+/* The sky color of the current track. */
+int stdDisplay_BackBufferFill(uint8_t r, uint8_t g, uint8_t b, void *rect) {
+    background[0] = r; background[1] = g; background[2] = b;
+    if (gpu_backend) gpu_backend->background(r, g, b);
+    if (!drawn) { if (gpu_backend) return 0; clear(); }
+    return 0;
+}
+/* Claim per-vertex fog: the game then puts each vertex's fog amount in its specular alpha. */
+int Direct3d_SetFogMode(void) { return 1; }
+void Direct3d_ConfigFog(float r, float g, float b, float near_, float far_) {
+    float c[3] = { r, g, b };
+    for (int i = 0; i < 3; i++) fog_rgb[i] = c[i] <= 0 ? 0 : c[i] >= 1 ? 255 : (uint8_t)(c[i] * 255.0f);
+}
+
 void std3D_DrawRenderList(LPDIRECT3DTEXTURE2 tex, Std3DRenderState state, LPD3DTLVERTEX v, int nv, LPWORD idx, int ni) {
     drawn = 1;
+    Tex *t = (Tex *)tex;
+    if (t && t->shadow && ni >= 3 && (state & STD3D_RS_ZWRITE_DISABLED) && !(v[idx[0]].color & 0xffffff) && (v[idx[0]].color >> 24) < 255)
+        t = t->shadow;
     if (gpu_backend) {
-        gpu_backend->draw((Tex *)tex, !!(state & STD3D_RS_TEX_CLAMP_U), !!(state & STD3D_RS_TEX_CLAMP_V),
-                          !(state & STD3D_RS_ZWRITE_DISABLED), v, idx, ni);
+        gpu_backend->draw(t, !!(state & STD3D_RS_TEX_CLAMP_U), !!(state & STD3D_RS_TEX_CLAMP_V),
+                          !(state & STD3D_RS_ZWRITE_DISABLED), v, idx, ni,
+                          (state & STD3D_RS_FOG_ENABLED) && d3d_FogEnabled ? fog_rgb : NULL);
         return;
     }
-    for (int i = 0; i + 2 < ni; i += 3) triangle((const Tex *)tex, state, &v[idx[i]], &v[idx[i + 1]], &v[idx[i + 2]]);
+    for (int i = 0; i + 2 < ni; i += 3) triangle(t, state, &v[idx[i]], &v[idx[i + 1]], &v[idx[i + 2]]);
 }
 /* Headless default: save every 50th frame. The Android app replaces this. */
 __attribute__((weak)) void platform_present(const uint8_t *rgb, int w, int h) {

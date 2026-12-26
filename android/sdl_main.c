@@ -11,7 +11,8 @@
 #include <GLES2/gl2.h>
 
 int gles_init(int width, int height);
-void gles_draw(GpuTex *, int, int, int, const void *, const uint16_t *, int);
+void gles_draw(GpuTex *, int, int, int, const void *, const uint16_t *, int, const uint8_t *);
+void gles_background(uint8_t, uint8_t, uint8_t);
 void gles_clear(void);
 void gles_resize(int width, int height);
 
@@ -224,7 +225,7 @@ static void present(void) {
         last = now;
     }
 }
-static const GpuBackend backend = { gles_draw, present };
+static const GpuBackend backend = { gles_draw, gles_background, present };
 
 /* Always end the whole process: Android keeps it alive after main returns, and the next launch
    would inherit SDL's old window ("only one window") and the game's old global variables. */
