@@ -5,7 +5,7 @@
 - [ ] Sound: Doppler effect and smoother resampling (not implemented in the mixer)
 
 ## Controls
-- [ ] Proportional steering and pitch (sticks act like arrow keys now)
+- [ ] Confirm proportional steering and pitch on the phone; adjust the stick curve if needed
 - [ ] Roll on right stick left/right
 - [ ] Button for the "Special" action
 - [ ] Touch controls for driving (touch only works in menus)

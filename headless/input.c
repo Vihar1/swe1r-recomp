@@ -100,7 +100,7 @@ int stdControl_ReadKey(unsigned int keyNum, int* pNumPressed)
 }
 
 // 0x004857b0
-RETAIL_FP long double stdControl_ReadKeyAsAxis(unsigned int keyId)
+static RETAIL_FP long double read_digital_key(unsigned int keyId)
 {
     unsigned int heldMs;
     long double value; // retail returns the product unrounded
@@ -123,6 +123,15 @@ RETAIL_FP long double stdControl_ReadKeyAsAxis(unsigned int keyId)
         stdControl_bControlsIdle = 0;
     }
     return value;
+}
+
+/* A stick reports how far it is pushed; the game's steering takes that in place of a full key press. */
+static float strength[NKEYS];
+void input_strength(int dik, float amount) { if (dik > 0 && dik < NKEYS) strength[dik] = amount; }
+
+RETAIL_FP long double stdControl_ReadKeyAsAxis(unsigned int keyId) {
+    if (keyId < NKEYS && strength[keyId] > 0) return strength[keyId];
+    return read_digital_key(keyId);
 }
 
 // 0x004856e0

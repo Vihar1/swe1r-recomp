@@ -74,8 +74,23 @@ __attribute__((visibility("default"))) void Java_org_libsdl_app_SDLActivity_nati
     axis_hat_x = hat_x; axis_hat_y = hat_y;
 }
 
+/* Stick position to steering amount: a small dead zone, then gentle near the middle. */
+static float deflection(float v) {
+    const float dead = 0.12f;
+    if (v <= dead) return 0.0f;
+    float t = (v - dead) / (0.95f - dead); /* full lock slightly before the end of travel */
+    if (t > 1.0f) t = 1.0f;
+    return t * (0.4f + 0.6f * t);
+}
+
 /* Only changes are reported, so a resting stick never releases a key held on a button. */
 static void apply_axes(void) {
+    /* proportional steering and pitch; the D-pad stays full strength */
+    input_strength(keys[K_LEFT].dik, axis_hat_x < -0.5f ? 1.0f : deflection(-axis_steer));
+    input_strength(keys[K_RIGHT].dik, axis_hat_x > 0.5f ? 1.0f : deflection(axis_steer));
+    input_strength(keys[K_UP].dik, axis_hat_y < -0.5f ? 1.0f : deflection(-axis_pitch));
+    input_strength(keys[K_DOWN].dik, axis_hat_y > 0.5f ? 1.0f : deflection(axis_pitch));
+
     static int held[6];
     int now[6] = {
         axis_steer < -0.4f || axis_hat_x < -0.5f, axis_steer > 0.4f || axis_hat_x > 0.5f,
