@@ -456,6 +456,7 @@ void swrViewport_SetCameraParameters(int viewportIndex, float fovY, float aspect
         farClip = farClip * 1.5f;
     if (swrConfig_VIDEO_DRAWDISTANCE == 1)
         farClip = farClip * 0.4f;
+    farClip = farClip * 3.0f; /* port: less pop-in on current hardware; the fog moves out with it */
     if (0.0 < fovY)
         swrViewport_array[viewportIndex].fov_y_degrees = fovY;
     if (0.0 < aspect)

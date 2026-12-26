@@ -1,3 +1,4 @@
+extern float port_widescreen; /* 1 = 4:3; 1.6 shows 1.6x as much to the sides */
 #include "rdCamera.h"
 
 #include "types.h"
@@ -215,12 +216,13 @@ int rdCamera_BuildFOV(rdCamera* camera)
         camera->ambientLight = nearScale;
         camera->depthRangeScale = 1.0 / (fovY / clipFrustum->zFar - nearScale);
         clipFrustum->orthoRightPlane = (heightHalf / fovY) / camera->screenAspectRatio;
-        camera->pClipFrustum->topPlane = -widthHalf / camera->fov_y;
+        /* widescreen: see port_widescreen. The horizontal planes move out by that factor. */
+        camera->pClipFrustum->topPlane = -widthHalf * port_widescreen / camera->fov_y;
         camera->pClipFrustum->orthoBottomPlane = (-heightHalf / camera->fov_y) / camera->screenAspectRatio;
-        camera->pClipFrustum->bottomPlane = widthHalf / camera->fov_y;
+        camera->pClipFrustum->bottomPlane = widthHalf * port_widescreen / camera->fov_y;
         camera->pClipFrustum->leftPlane = ((heightHalf - -1.0) / camera->fov_y) / camera->screenAspectRatio;
-        camera->pClipFrustum->rightPlane = -(widthHalf - -1.0) / camera->fov_y;
-        rdCamera_BuildClipFrustum(camera, camera->pClipFrustum, widthHalf + widthHalf, heightHalf + heightHalf);
+        camera->pClipFrustum->rightPlane = -(widthHalf * port_widescreen - -1.0) / camera->fov_y;
+        rdCamera_BuildClipFrustum(camera, camera->pClipFrustum, (widthHalf + widthHalf) * port_widescreen, heightHalf + heightHalf);
         return 1;
     }
     return 1;
@@ -307,7 +309,7 @@ void rdCamera_OrthoProjectSquareLst(rdVector3* vertices_out, rdVector3* vertices
 // 0x00490210
 void rdCamera_PerspProject(rdVector3* out, rdVector3* v)
 {
-    out->x = (rdCamera_pCurCamera->fov_y / v->y) * v->x + rdCamera_pCurCamera->canvas->screen_height_half;
+    out->x = (rdCamera_pCurCamera->fov_y / v->y) * v->x / port_widescreen + rdCamera_pCurCamera->canvas->screen_height_half;
     out->y = rdCamera_pCurCamera->canvas->screen_width_half - v->z * ((rdCamera_pCurCamera->fov_y / v->y) * rdCamera_pCurCamera->screenAspectRatio);
     out->z = v->y;
 }
@@ -326,7 +328,7 @@ void rdCamera_PerspProjectLst(rdVector3* vertices_out, rdVector3* vertices_in, u
 // 0x004902d0
 void rdCamera_PerspProjectSquare(rdVector3* out, rdVector3* v)
 {
-    out->x = v->x * ((1.0f / v->y) * rdCamera_pCurCamera->fov_y) + rdCamera_pCurCamera->canvas->screen_height_half;
+    out->x = v->x * ((1.0f / v->y) * rdCamera_pCurCamera->fov_y) / port_widescreen + rdCamera_pCurCamera->canvas->screen_height_half;
     out->y = rdCamera_pCurCamera->canvas->screen_width_half - v->z * ((1.0f / v->y) * rdCamera_pCurCamera->fov_y);
     out->z = v->y;
 }
@@ -342,9 +344,9 @@ void rdCamera_PerspProjectSquareLst(rdVector3* vertices_out, rdVector3* vertices
 
     for (i = 0; i < num_vertices; i++) {
         if (rdCamera_bMirrorX == 1) {
-            vertices_out->x = (float)rdCamera_screen_width - (vertices_in->x * (rdCamera_pCurCamera->fov_y / vertices_in->y) + heightHalf);
+            vertices_out->x = (float)rdCamera_screen_width - (vertices_in->x * (rdCamera_pCurCamera->fov_y / vertices_in->y) / port_widescreen + heightHalf);
         } else {
-            vertices_out->x = vertices_in->x * (rdCamera_pCurCamera->fov_y / vertices_in->y) + heightHalf;
+            vertices_out->x = vertices_in->x * (rdCamera_pCurCamera->fov_y / vertices_in->y) / port_widescreen + heightHalf;
         }
         vertices_out->y = widthHalf - vertices_in->z * (rdCamera_pCurCamera->fov_y / vertices_in->y);
         vertices_out->z = vertices_in->y;

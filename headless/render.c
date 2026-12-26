@@ -16,6 +16,7 @@ static float zb[H][W];
 static long triangles;
 typedef GpuTex Tex;
 const GpuBackend *gpu_backend;
+float port_widescreen = 1.0f;
 static int drawn; /* anything since the last flip? */
 
 static unsigned chan(uint32_t v, int bits, int shift) {
@@ -136,9 +137,19 @@ void std3D_DrawRenderList(LPDIRECT3DTEXTURE2 tex, Std3DRenderState state, LPD3DT
     if (t && t->shadow && ni >= 3 && (state & STD3D_RS_ZWRITE_DISABLED) && !(v[idx[0]].color & 0xffffff) && (v[idx[0]].color >> 24) < 255)
         t = t->shadow;
     if (gpu_backend) {
+        /* 2D elements sit at one depth with sz 0; anything in the 3D world does not */
+        int flat = 1, spans = 0;
+        for (int i = 0; i < ni && flat; i++)
+            flat = v[idx[i]].sz == 0 && v[idx[i]].rhw == v[idx[0]].rhw;
+        /* a plain rectangle over the whole picture is a screen fade: it must cover the sides too */
+        if (flat && !t) {
+            float lo = 1e9f, hi = -1e9f;
+            for (int i = 0; i < ni; i++) { float x = v[idx[i]].sx; lo = x < lo ? x : lo; hi = x > hi ? x : hi; }
+            spans = lo <= 1.0f && hi >= 638.0f;
+        }
         gpu_backend->draw(t, !!(state & STD3D_RS_TEX_CLAMP_U), !!(state & STD3D_RS_TEX_CLAMP_V),
                           !(state & STD3D_RS_ZWRITE_DISABLED), v, idx, ni,
-                          (state & STD3D_RS_FOG_ENABLED) && d3d_FogEnabled ? fog_rgb : NULL);
+                          (state & STD3D_RS_FOG_ENABLED) && d3d_FogEnabled ? fog_rgb : NULL, flat && !spans);
         return;
     }
     for (int i = 0; i + 2 < ni; i += 3) triangle(t, state, &v[idx[i]], &v[idx[i + 1]], &v[idx[i + 2]]);

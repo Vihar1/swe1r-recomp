@@ -5,16 +5,17 @@
 #include "gpu.h"
 
 static GLuint program, white;
-static GLint u_fog;
+static GLint u_fog, u_xscale;
 static float sky[3];
 static int vp_x, vp_y, vp_w, vp_h;
 
 static const char *vs =
+    "uniform float u_xscale;\n"
     "attribute vec4 a_pos; attribute vec4 a_color; attribute vec2 a_uv; attribute vec4 a_spec;\n"
     "varying vec4 v_color; varying vec2 v_uv; varying float v_fog;\n"
     "void main() {\n"
     "  float rhw = max(a_pos.w, 0.000001);\n"
-    "  vec3 ndc = vec3(a_pos.x / 320.0 - 1.0, 1.0 - a_pos.y / 240.0, 2.0 / (1.0 + rhw) - 1.0);\n" /* nearer = larger rhw */
+    "  vec3 ndc = vec3((a_pos.x / 320.0 - 1.0) * u_xscale, 1.0 - a_pos.y / 240.0, 2.0 / (1.0 + rhw) - 1.0);\n" /* nearer = larger rhw */
     "  gl_Position = vec4(ndc, 1.0) / rhw;\n" /* w = 1/rhw keeps textures perspective-correct */
     "  v_color = a_color.bgra; v_uv = a_uv; v_fog = a_spec.a;\n"
     "}\n";
@@ -48,18 +49,21 @@ static void clear(void) {
     glClear(GL_COLOR_BUFFER_BIT);
 }
 
-/* Screen size in pixels: the picture is 4:3, centered. Call again whenever it may have changed:
-   at startup Android can still report the portrait size, before the rotation to landscape. */
+/* Screen size in pixels. A screen wider than 4:3 is filled: the game squeezes a wider view into its
+   640 columns (port_widescreen) and 3D is stretched back over the whole width, while 2D elements
+   stay 4:3 in the middle. Call again whenever the size may have changed: at startup Android can
+   still report the portrait size. */
 void gles_resize(int width, int height) {
     static int last_w, last_h;
     if (width == last_w && height == last_h) return;
     last_w = width; last_h = height;
-    vp_w = width; vp_h = width * 3 / 4;
-    if (vp_h > height) { vp_h = height; vp_w = height * 4 / 3; }
-    vp_x = (width - vp_w) / 2; vp_y = (height - vp_h) / 2;
+    float wide = (float)width / height * 0.75f;
+    port_widescreen = wide > 1.0f ? wide : 1.0f;
+    vp_w = width; vp_h = wide >= 1.0f ? height : width * 3 / 4;
+    vp_x = 0; vp_y = (height - vp_h) / 2;
     glViewport(vp_x, vp_y, vp_w, vp_h);
     glScissor(vp_x, vp_y, vp_w, vp_h);
-    fprintf(stderr, "picture %dx%d on a %dx%d screen\n", vp_w, vp_h, width, height);
+    fprintf(stderr, "picture %dx%d on a %dx%d screen, width factor %.2f\n", vp_w, vp_h, width, height, port_widescreen);
 }
 
 int gles_init(int width, int height) {
@@ -76,6 +80,7 @@ int gles_init(int width, int height) {
     glUseProgram(program);
     for (int i = 0; i < 4; i++) glEnableVertexAttribArray(i);
     u_fog = glGetUniformLocation(program, "u_fog");
+    u_xscale = glGetUniformLocation(program, "u_xscale");
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     static const unsigned char pixel[4] = { 255, 255, 255, 255 };
     glGenTextures(1, &white);
@@ -90,7 +95,8 @@ int gles_init(int width, int height) {
 }
 
 void gles_draw(GpuTex *t, int clamp_u, int clamp_v, int zwrite, const void *verts, const uint16_t *idx, int ni,
-               const uint8_t *fog) {
+               const uint8_t *fog, int flat) {
+    glUniform1f(u_xscale, flat ? 1.0f / port_widescreen : 1.0f);
     if (!t) glBindTexture(GL_TEXTURE_2D, white);
     else if (t->gpu_id) glBindTexture(GL_TEXTURE_2D, t->gpu_id);
     else {

@@ -12,7 +12,8 @@
 
 ## Picture and video
 - [ ] Intro videos and cutscenes (currently skipped)
-- [ ] Widescreen instead of 4:3 with black side bars
+- [ ] Confirm widescreen and the 3x draw distance on the phone
+- [ ] Widescreen: check lens flare and other 2D effects line up near the screen edges
 - [ ] Check the flickering seen on vehicle selection is gone with the new renderer
 - [ ] Confirm shadows, fog and sky color on the phone
 - [ ] Compare skyboxes and wall textures with the PC game (white streaks on canyon walls)
@@ -29,3 +30,5 @@
 
 ## Later
 - [ ] Multiplayer
+
+- [ ] Opponent AI: harder difficulty or better behavior (not started; wait until asked)
