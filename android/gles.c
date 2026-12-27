@@ -15,7 +15,7 @@ static const char *vs =
     "varying vec4 v_color; varying vec2 v_uv; varying float v_fog;\n"
     "void main() {\n"
     "  float rhw = max(a_pos.w, 0.000001);\n"
-    "  vec3 ndc = vec3((a_pos.x / 320.0 - 1.0) * u_xscale, 1.0 - a_pos.y / 240.0, 2.0 / (1.0 + rhw) - 1.0);\n" /* nearer = larger rhw */
+    "  vec3 ndc = vec3((a_pos.x / 320.0 - 1.0) * u_xscale, 1.0 - a_pos.y / 240.0, 2.0 * a_pos.z - 1.0);\n" /* the game's depth, 1 - zNear * rhw: straight across a triangle on screen */
     "  gl_Position = vec4(ndc, 1.0) / rhw;\n" /* w = 1/rhw keeps textures perspective-correct */
     "  v_color = a_color.bgra; v_uv = a_uv; v_fog = a_spec.a;\n"
     "}\n";
