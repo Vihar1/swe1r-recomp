@@ -287,6 +287,8 @@ void swrText_ShowTimedMessage(char* text, float duration)
     }
 }
 
+extern void* port_hd_font(const char* name);
+
 // 0x0042d720
 void swrText_InitFonts(void)
 {
@@ -298,8 +300,19 @@ void swrText_InitFonts(void)
 
     for (f = 0; f < (int)(sizeof(order) / sizeof(order[0])); f++) {
         swrFont* font = &swrText_fonts[order[f]];
-        for (i = 0; i < font->pageCount; i++)
-            swrModel_ConvertTextureDataToRdMaterial(swrTexelFormat_IA, swrTexelSize_4BIT, SWR_FONT_PAGE_WIDTH, SWR_FONT_PAGE_HEIGHT, SWR_FONT_PAGE_WIDTH, SWR_FONT_PAGE_HEIGHT, &font->pages[i], &palette, 1, 0);
+        for (i = 0; i < font->pageCount; i++) {
+            /* port: a larger version of the page, if one is packed with the app (from SW_RACER_RE).
+               Pages of fonts 1 and 2 share the image of font 0's third page. */
+            static const char* const names[5][3] = { { "font1_0", "font1_1", "font1_2" }, { "font1_2" }, { "font1_2" }, { "font0_0" }, { "font4_0" } };
+            void* hd = i < 3 && names[order[f]][i] ? port_hd_font(names[order[f]][i]) : NULL;
+            int w = SWR_FONT_PAGE_WIDTH, h = SWR_FONT_PAGE_HEIGHT;
+            if (hd != NULL) {
+                memcpy(&font->pages[i], &hd, sizeof hd);
+                w = 512;
+                h = 1024;
+            }
+            swrModel_ConvertTextureDataToRdMaterial(swrTexelFormat_IA, swrTexelSize_4BIT, w, h, w, h, &font->pages[i], &palette, 1, 0);
+        }
     }
     swrText_fontCount = SWR_FONT_SLOT_COUNT;
     swrText_fontsByIndex[0] = &swrText_fonts[3];

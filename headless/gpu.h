@@ -1,6 +1,6 @@
 /* A front end with a GPU plugs in here; without one, render.c rasterizes in software. */
 #include <stdint.h>
-typedef struct GpuTex { int w, h; uint8_t *rgba; unsigned gpu_id; struct GpuTex *shadow; } GpuTex; /* shadow: see render.c */
+typedef struct GpuTex { int w, h; uint8_t *rgba; unsigned gpu_id; uint16_t *raw; int format; } GpuTex; /* raw: device texels */
 typedef struct {
     /* flat = a 2D element, kept 4:3 in the middle of a wide screen.
        vertices are D3DTLVERTEX: sx, sy, sz, rhw, ARGB color, specular, tu, tv (32 bytes) */

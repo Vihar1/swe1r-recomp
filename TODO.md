@@ -16,8 +16,9 @@
 - [ ] Widescreen: check lens flare and other 2D effects line up near the screen edges
 - [ ] Check the flickering seen on vehicle selection is gone with the new renderer
 - [ ] Confirm shadows, fog and sky color on the phone
-- [ ] Compare skyboxes and wall textures with the PC game (white streaks on canyon walls)
-- [ ] Find out why shadow textures need inverting here (worked around in render.c)
+- [ ] Confirm on the phone: canyon stripes and white blocks gone, pods no longer cut off, fog distance, HD fonts
+- [ ] HD versions of the other 2D art (menu buttons, HUD)
+- [x] Shadows and see-through walls: the game edits textures after loading; now implemented
 
 ## Installing and data
 - [ ] Confirm that an update installs over the old app and keeps saves (fixed signing key added)

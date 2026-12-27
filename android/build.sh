@@ -63,6 +63,12 @@ s = s.replace(anchor, """    public static native void nativeSweAxes(float steer
 """ + anchor)
 open(p, 'w').write(s)
 PY
+# High resolution fonts, fetched from the decompilation project at a fixed version
+FONTS=https://raw.githubusercontent.com/tim-tim707/SW_RACER_RE/07235cbc6181156d2f2a05d65c63f98076da3e26/assets/textures/fonts
+mkdir -p "$OUT/fonts-png" app/src/main/assets/fonts
+for f in font0_0 font1_0 font1_1 font1_2 font4_0; do curl -fsSL -o "$OUT/fonts-png/$f.png" "$FONTS/$f.png"; done
+python3 "$ROOT/android/hd_fonts.py" "$OUT/fonts-png" app/src/main/assets/fonts
+
 [ "${STAGE_ONLY:-}" = 1 ] && exit 0
 chmod +x gradlew
 ./gradlew assembleDebug --no-daemon

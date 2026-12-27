@@ -172,6 +172,16 @@ static int open_sound(void) {
     return 1;
 }
 
+/* files packed into the APK (the HD fonts) */
+extern size_t (*port_read_asset)(const char *name, void *out, size_t size);
+static size_t read_asset(const char *name, void *out, size_t size) {
+    SDL_RWops *f = SDL_RWFromFile(name, "rb");
+    if (!f) return 0;
+    size_t got = SDL_RWread(f, out, 1, size);
+    SDL_RWclose(f);
+    return got;
+}
+
 static void pump(void) {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
@@ -309,6 +319,7 @@ int main(int argc, char **argv) {
     }
 
     SDL_StopTextInput(); /* SDL starts with it on */
+    port_read_asset = read_asset;
     static char with_sound[] = "", silent[] = "-s"; /* -s: the game's own no-sound switch */
     char *cmdline = open_sound() ? with_sound : silent;
     if (!Main_Startup(cmdline)) return fail("The game's startup failed. See log.txt.");

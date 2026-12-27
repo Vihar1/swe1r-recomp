@@ -1,3 +1,4 @@
+extern float port_widescreen;
 #include "swrRender.h"
 
 #include "globals.h"
@@ -65,7 +66,10 @@ void rdFace_ConfigureFogStartEnd(int16_t start, int16_t end)
         rdModel3_SetFogFlags(0);
         return;
     }
-    range = rdCamera_pCurCamera->pClipFrustum->zFar - fogStart;
+    /* port: the far plane is pushed out 3x (swrViewport.c); fog ends much nearer, about 1.2x the original */
+    range = rdCamera_pCurCamera->pClipFrustum->zFar * 0.4f - fogStart;
+    if (range < 1.0f)
+        range = 1.0f;
     oneOverFogRange = 1.0f / range;
     // `end` is ignored: the fog end is always placed 1.7 x range past the start
     fogEnd = fogStart - range * -0.7;
@@ -692,7 +696,7 @@ int16_t rdModel_AABBFrustumTest(float* aabb, bool full_test)
         offX = ((corner >> 2) & 1) * 3;
         w = rowW[offY] + rowW[offX] + rowW[offZ] + PrecomputedMVPMatrix.vD.w;
         if (insideX != 0 || sideX != 0)
-            rdModel_AABBFrustumTest_AccumulateAxis(rdModel_AABBFrustumTest_ClassifySymmetric(rowX[offY] + rowX[offX] + rowX[offZ] + PrecomputedMVPMatrix.vD.x, w), &insideX, &sideX);
+            rdModel_AABBFrustumTest_AccumulateAxis(rdModel_AABBFrustumTest_ClassifySymmetric((rowX[offY] + rowX[offX] + rowX[offZ] + PrecomputedMVPMatrix.vD.x) / port_widescreen, w), &insideX, &sideX); /* widescreen */
         if (insideY != 0 || sideY != 0)
             rdModel_AABBFrustumTest_AccumulateAxis(rdModel_AABBFrustumTest_ClassifySymmetric(rowY[offY] + rowY[offX] + rowY[offZ] + PrecomputedMVPMatrix.vD.y, w), &insideY, &sideY);
         if (insideZ != 0 || sideZ != 0) {

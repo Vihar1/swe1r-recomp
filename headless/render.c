@@ -26,52 +26,51 @@ static unsigned chan(uint32_t v, int bits, int shift) {
 }
 
 void std3D_GetTextureFormat(StdColorFormatType, ColorInfo *, int *, LPDDCOLORKEY *);
-/* Shadow textures are greyscale masks that come out white and opaque AROUND the shape, so drawn in
-   a dark see-through color they paint the surrounding rectangle and leave the shape light. Make an
-   inverted copy for that case. Why the PC game does not need this is not known. */
-static Tex *shadow_version(const Tex *x) {
-    int n = x->w * x->h, clear = 0;
-    for (int i = 0; i < n; i++) {
-        const uint8_t *p = x->rgba + 4 * i;
-        if (p[0] != p[1] || p[1] != p[2] || p[2] != p[3]) return NULL; /* not a greyscale mask */
-        if (p[3] < 32) clear++;
-    }
-    int corners[4] = { 0, x->w - 1, (x->h - 1) * x->w, n - 1 };
-    for (int i = 0; i < 4; i++)
-        if (x->rgba[4 * corners[i] + 3] < 224) return NULL;
-    if (clear < n / 10) return NULL;
-    Tex *s = malloc(sizeof *s);
-    *s = *x; s->shadow = NULL; s->gpu_id = 0;
-    s->rgba = malloc((size_t)n * 4);
-    for (int i = 0; i < 4 * n; i++) s->rgba[i] = 255 - x->rgba[i];
-    return s;
-}
+static void decode(Tex *x);
+void std3D_GetTextureFormat(StdColorFormatType, ColorInfo *, int *, LPDDCOLORKEY *);
 
 void std3D_AllocSystemTexture(tSystemTexture *t, tVBuffer **buf, unsigned levels, StdColorFormatType format) {
     memset(t, 0, sizeof *t);
     tVBuffer *b = buf[0];
-    /* like the Direct3D path: raw texels are read in the DEVICE format, not the buffer's label */
-    ColorInfo device; int has_key; LPDDCOLORKEY key;
-    std3D_GetTextureFormat(format, &device, &has_key, &key);
-    const ColorInfo *c = &device;
-    int w = b->rasterInfo.width, h = b->rasterInfo.height, n = c->bpp / 8;
-    if (w <= 0 || h <= 0 || n <= 0 || !b->pPixels) return;
+    int w = b->rasterInfo.width, h = b->rasterInfo.height;
+    if (w <= 0 || h <= 0 || b->rasterInfo.colorInfo.bpp != 16 || !b->pPixels) return;
     Tex *x = malloc(sizeof *x);
-    x->w = w; x->h = h; x->gpu_id = 0; x->shadow = NULL; x->rgba = malloc((size_t)w * h * 4);
+    x->w = w; x->h = h; x->gpu_id = 0; x->format = format;
+    x->raw = malloc((size_t)w * h * 2); x->rgba = malloc((size_t)w * h * 4);
     for (int y = 0; y < h; y++)
-        for (int i = 0; i < w; i++) {
-            uint32_t v = 0;
-            memcpy(&v, (const uint8_t *)b->pPixels + y * b->rasterInfo.rowSize + i * n, n);
-            uint8_t *o = x->rgba + (y * w + i) * 4;
-            o[0] = chan(v, c->redBPP, c->redPosShift);
-            o[1] = chan(v, c->greenBPP, c->greenPosShift);
-            o[2] = chan(v, c->blueBPP, c->bluePosShift);
-            o[3] = chan(v, c->alphaBPP, c->alphaPosShift);
-        }
-    x->shadow = shadow_version(x);
+        memcpy(x->raw + y * w, (const uint8_t *)b->pPixels + y * b->rasterInfo.rowSize, w * 2);
+    decode(x);
     t->pD3DSrcTexture = (void *)x;
-    t->textureSize = w * h * n;
+    t->textureSize = w * h * 2;
 }
+/* like the Direct3D path: raw texels are read in the DEVICE format, not the buffer's label */
+static void decode(Tex *x) {
+    ColorInfo c; int has_key; LPDDCOLORKEY key;
+    std3D_GetTextureFormat((StdColorFormatType)x->format, &c, &has_key, &key);
+    for (int i = 0; i < x->w * x->h; i++) {
+        uint32_t v = x->raw[i];
+        uint8_t *o = x->rgba + i * 4;
+        o[0] = chan(v, c.redBPP, c.redPosShift);
+        o[1] = chan(v, c.greenBPP, c.greenPosShift);
+        o[2] = chan(v, c.blueBPP, c.bluePosShift);
+        o[3] = chan(v, c.alphaBPP, c.alphaPosShift);
+    }
+    x->gpu_id = 0; /* upload again */
+}
+
+/* The game edits textures after loading them: it removes the transparency of solid surfaces and
+   inverts the alpha of shadows, through these DirectDraw calls (see rdMaterial.c). */
+int IDirect3DTexture2_QueryInterface(Tex *tex, const void *iid, void **surface) { *surface = tex; return 0; }
+int IDirectDrawSurface4_Lock(Tex *x, void *rect, DDSURFACEDESC2 *desc, int flags, void *event) {
+    if (!x) return -1;
+    desc->dwFlags |= DDSD_PITCH;
+    desc->dwWidth = x->w; desc->dwHeight = x->h;
+    desc->lPitch = x->w * 2;
+    desc->lpSurface = x->raw;
+    return 0;
+}
+int IDirectDrawSurface4_Unlock(Tex *x, void *rect) { if (x) decode(x); return 0; }
+
 void std3D_AddToTextureCache(tSystemTexture *t, StdColorFormatType format) { t->pD3DCachedTex = t->pD3DSrcTexture; }
 
 static uint8_t background[3], fog_rgb[3];
@@ -134,8 +133,6 @@ void Direct3d_ConfigFog(float r, float g, float b, float near_, float far_) {
 void std3D_DrawRenderList(LPDIRECT3DTEXTURE2 tex, Std3DRenderState state, LPD3DTLVERTEX v, int nv, LPWORD idx, int ni) {
     drawn = 1;
     Tex *t = (Tex *)tex;
-    if (t && t->shadow && ni >= 3 && (state & STD3D_RS_ZWRITE_DISABLED) && !(v[idx[0]].color & 0xffffff) && (v[idx[0]].color >> 24) < 255)
-        t = t->shadow;
     if (gpu_backend) {
         /* 2D elements sit at one depth with sz 0; anything in the 3D world does not */
         int flat = 1, spans = 0;
