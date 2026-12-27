@@ -63,11 +63,16 @@ s = s.replace(anchor, """    public static native void nativeSweAxes(float steer
 """ + anchor)
 open(p, 'w').write(s)
 PY
-# High resolution fonts, fetched from the decompilation project at a fixed version
-FONTS=https://raw.githubusercontent.com/tim-tim707/SW_RACER_RE/07235cbc6181156d2f2a05d65c63f98076da3e26/assets/textures/fonts
-mkdir -p "$OUT/fonts-png" app/src/main/assets/fonts
-for f in font0_0 font1_0 font1_1 font1_2 font4_0; do curl -fsSL -o "$OUT/fonts-png/$f.png" "$FONTS/$f.png"; done
-python3 "$ROOT/android/hd_fonts.py" "$OUT/fonts-png" app/src/main/assets/fonts
+# High resolution fonts, fetched from the decompilation project at a fixed version.
+# With git, not raw file downloads: those failed on GitHub's build machines (curl exit 22).
+FONT_COMMIT=07235cbc6181156d2f2a05d65c63f98076da3e26
+git init -q "$OUT/upstream"
+git -C "$OUT/upstream" remote add origin https://github.com/tim-tim707/SW_RACER_RE.git
+git -C "$OUT/upstream" sparse-checkout set assets/textures/fonts
+git -C "$OUT/upstream" fetch -q --depth 1 --filter=blob:none origin $FONT_COMMIT
+git -C "$OUT/upstream" checkout -q FETCH_HEAD
+mkdir -p app/src/main/assets/fonts
+python3 "$ROOT/android/hd_fonts.py" "$OUT/upstream/assets/textures/fonts" app/src/main/assets/fonts
 
 [ "${STAGE_ONLY:-}" = 1 ] && exit 0
 chmod +x gradlew
