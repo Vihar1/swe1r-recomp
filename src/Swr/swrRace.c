@@ -6335,6 +6335,16 @@ void swrRace_UpdatePlayerControl(swrRace* player)
         }
     }
 
+    // ---- port: the boost button also switches boost off ----
+    // Retail only ends a boost when the throttle is released. Count new presses only, so that the
+    // press which started the boost (or a button still held from it) does not end it.
+    static int boostWasDown;
+    int boostDown = swrRace_BoostInput != 0.0f;
+    if (boostDown && !boostWasDown && boostCharge == 0) {
+        player->flags0 &= ~swrObjTest_FLAG0_BOOSTING;
+    }
+    boostWasDown = boostDown;
+
     // ---- boost latch ----
     if (boostCharge != 0 && canChargeBoost != 0) {
         swrUtils_Rand();

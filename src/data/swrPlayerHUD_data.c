@@ -1943,7 +1943,7 @@ struct __attribute__((packed)) swr_own_swrPlayerHUD_lightStreakParam {
         0xffff0006, 0x00320014, 0x00140008, 0x00040002, 0x0000fff9, 0x0014003b, 0x00090003,
         0x00060002, 0x00020004, 0x000f0035, 0x000f000a, 0x000b0002, 0x00000007,
     },
-    .DAT_004be728 = "czech",
+    .DAT_004be728 = (char*)0x004b0010, /* a glyph (u=16, v=75: the digit 0), not a pointer to "czech" */
     .DAT_004be72c = {
         0x0017000d, 0x000b0002, 0xffff0007, 0x001d0001, 0x0017000a, 0x000b0002, 0x00000007,
         0x001d000d, 0x0017000c, 0x000b0002, 0x00000007, 0x001d001a, 0x0017000d, 0x000b0002,
@@ -2002,7 +2002,7 @@ struct __attribute__((packed)) swr_own_swrPlayerHUD_lightStreakParam {
     .DAT_004beb98 = {0xffffffff, 0x000fffff, 0x00040000, 0x0000fff9, 0x00140038, 0x00090003, 0x00040000},
     .DAT_004bebb8 = {0x000f0031, 0x000e0004, 0x00040000, 0x0000fff9, 0x0014003b, 0x00090003, 0x000a0000},
     .DAT_004bebd8 = {0x00630037, 0x000f0009, 0x000b0000, 0x00000007},
-    .DAT_004bebe8 = "czech",
+    .DAT_004bebe8 = (char*)0x004b0010, /* a glyph (u=16, v=75: the digit 0), not a pointer to "czech" */
     .DAT_004bebec = {
         0x0017000d, 0x000b0000, 0xffff0007, 0x001d0001, 0x0017000a, 0x000b0000, 0x00000007,
         0x001d000d, 0x0017000c, 0x000b0000, 0x00000007, 0x001d001a, 0x0017000d, 0x000b0000,

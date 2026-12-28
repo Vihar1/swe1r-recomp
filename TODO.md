@@ -36,7 +36,7 @@
 
 ## Reported on the OnePlus Pad (not started)
 - [ ] Widescreen: move map, engine status and speedometer out towards the screen edges (check which side each belongs to)
-- [ ] Speedometer does not show 0 when the pod is stopped
+- [x] Digit 0 missing from the speed dial (start-up data had a pointer where a font entry belongs)
 - [ ] Pop-in still visible in the fog: restore the original fog distance, and check how far objects are really drawn (the original setting here is DRAWDISTANCE=3)
-- [ ] LB (boost) should also switch boost off again, without releasing the throttle for a moment
-- [ ] Confirm the depth fix: no sky showing through walls, no flicker where ground meets walls or columns
+- [x] LB (boost) also switches boost off again
+- [x] Depth fix confirmed on the device
