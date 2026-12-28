@@ -51,7 +51,7 @@ static int typed_key(SDL_Scancode sc, int *dik, int *vk) {
 /* Gamepad, matching the game's default keyboard bindings */
 static void pad_button(int button, int down) {
     switch (button) {
-    case SDL_CONTROLLER_BUTTON_A: press(K_ENTER, down); break;            /* accept, thrust */
+    case SDL_CONTROLLER_BUTTON_A: input_accept_button(down); break;       /* accept; boost fill in a race */
     case SDL_CONTROLLER_BUTTON_B:
     case SDL_CONTROLLER_BUTTON_START: press(K_ESC, down); break;          /* back, pause */
     case SDL_CONTROLLER_BUTTON_X: input_key(0x13, 'R', down); break;      /* repair */

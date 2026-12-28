@@ -39,4 +39,5 @@
 - [x] Digit 0 missing from the speed dial (start-up data had a pointer where a font entry belongs)
 - [ ] Pop-in still visible in the fog: restore the original fog distance, and check how far objects are really drawn (the original setting here is DRAWDISTANCE=3)
 - [x] LB (boost) also switches boost off again
+- [ ] Confirm on the phone: A toggles boost charging in a race and still confirms in menus and on the pause screen
 - [x] Depth fix confirmed on the device

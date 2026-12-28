@@ -1,3 +1,5 @@
+extern void port_player_driving(void);
+extern void port_boost_started(void);
 #include "swrRace.h"
 
 #include "swrObj.h"
@@ -6349,6 +6351,7 @@ void swrRace_UpdatePlayerControl(swrRace* player)
     if (boostCharge != 0 && canChargeBoost != 0) {
         swrUtils_Rand();
         player->flags0 |= swrObjTest_FLAG0_BOOSTING;
+        port_boost_started();
     }
     if ((player->flags0 & swrObjTest_FLAG0_BOOSTING) != 0 && thrustDigital == 0 && throttleRaw <= SWR_CTL_HALF) {
         player->flags0 &= ~swrObjTest_FLAG0_BOOSTING;
@@ -6412,6 +6415,7 @@ void swrRace_CalcTargetTurnRate(swrRace* player)
     player->turnRateTarget = 0.0f;
 
     if ((flags0 & swrObjTest_FLAG0_LOCAL) != 0 && player->score_ptr->localPlayerProfile != NULL) {
+        port_player_driving();
         swrRace_UpdatePlayerControl(player);
     } else if ((flags0 & swrObjTest_FLAG0_REMOTE) != 0) {
         if (((uint8_t) flags0 & 0xf) != swrObjTest_FLAG0_RACING) {

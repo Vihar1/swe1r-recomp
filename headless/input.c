@@ -12,6 +12,7 @@
 
 #define NKEYS 528 /* size of stdControl_aKeyInfos; writing past it corrupts other globals */
 static unsigned char wanted[NKEYS], tapped[NKEYS];
+static float strength[NKEYS]; /* analog amount per key, see input_strength */
 static int pointer_x = 632, pointer_y = 8, click_delay, click_held, click_release;
 
 /* Window_AddKeyEvent from Win95/Window.c, which is not built here */
@@ -32,6 +33,22 @@ void input_key(int dik, int vk, int down) {
     add_window_event(vk, dik, down);
     swrUI_HandleKeyEvent(vk, down);
 }
+
+/* The A button. In menus it is Enter. While driving (RT does the throttle) it toggles "boost fill":
+   the game charges boost while the stick is held forward, so hold it forward for the player. */
+static int driving, fill_on, enter_down;
+void port_player_driving(void) { driving = 2; } /* the game, every frame the player's pod is controlled */
+void port_boost_started(void) { fill_on = 0; }
+int input_boost_fill(void) { return fill_on; }
+void input_accept_button(int down) {
+    if (down && driving) {
+        fill_on = !fill_on;
+    } else if (down || enter_down) {
+        enter_down = down;
+        input_key(0x1C, 0x0D, down);
+    }
+}
+
 
 /* A touch moves the cursor at once and clicks two frames later, after the menu has noticed
    which item is under it. */
@@ -57,6 +74,9 @@ static void set_key(int key, int down) {
 
 void stdControl_ReadControls(void) {
     stdControl_bControlsActive = 1;
+    if (driving) driving--;
+    /* off when the race stops controlling the pod (pause, finish) or the player pulls back */
+    if (!driving || strength[0xD0] > 0.5f || wanted[0xD0]) fill_on = 0;
     memset(stdControl_aKeyIdleTimes, 0, sizeof(stdControl_aKeyIdleTimes));
     memset(stdControl_g_aKeyPressCounter, 0, sizeof(stdControl_g_aKeyPressCounter));
     stdControl_bControlsIdle = 1;
@@ -126,10 +146,10 @@ static RETAIL_FP long double read_digital_key(unsigned int keyId)
 }
 
 /* A stick reports how far it is pushed; the game's steering takes that in place of a full key press. */
-static float strength[NKEYS];
 void input_strength(int dik, float amount) { if (dik > 0 && dik < NKEYS) strength[dik] = amount; }
 
 RETAIL_FP long double stdControl_ReadKeyAsAxis(unsigned int keyId) {
+    if (fill_on && keyId == 0xC8) return 1.0f; /* boost fill: stick forward (the Up arrow) */
     if (keyId < NKEYS && strength[keyId] > 0) return strength[keyId];
     return read_digital_key(keyId);
 }
