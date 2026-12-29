@@ -40,6 +40,7 @@ static int driving, fill_on, enter_down;
 void port_player_driving(void) { driving = 2; } /* the game, every frame the player's pod is controlled */
 void port_boost_started(void) { fill_on = 0; }
 int input_boost_fill(void) { return fill_on; }
+int input_driving(void) { return driving > 0; }
 void input_accept_button(int down) {
     if (down && driving) {
         fill_on = !fill_on;

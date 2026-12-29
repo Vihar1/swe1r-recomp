@@ -35,9 +35,9 @@
 - [ ] Opponent AI: harder difficulty or better behavior (not started; wait until asked)
 
 ## Reported on the OnePlus Pad (not started)
-- [ ] Widescreen: move map, engine status and speedometer out towards the screen edges (check which side each belongs to)
+- [ ] Confirm on the phone: engine status at the left edge, map and speedometer at the right
 - [x] Digit 0 missing from the speed dial (start-up data had a pointer where a font entry belongs)
 - [ ] Pop-in still visible in the fog: restore the original fog distance, and check how far objects are really drawn (the original setting here is DRAWDISTANCE=3)
 - [x] LB (boost) also switches boost off again
-- [ ] Confirm on the phone: A toggles boost charging in a race and still confirms in menus and on the pause screen
+- [x] A toggles boost charging in a race and confirms in menus (tested on the phone)
 - [x] Depth fix confirmed on the device

@@ -8,6 +8,7 @@
 #include "types.h"
 #include "globals.h"
 #include "gpu.h"
+#include "input.h"
 
 #define W 640
 #define H 480
@@ -130,6 +131,21 @@ void Direct3d_ConfigFog(float r, float g, float b, float near_, float far_) {
     for (int i = 0; i < 3; i++) fog_rgb[i] = c[i] <= 0 ? 0 : c[i] >= 1 ? 255 : (uint8_t)(c[i] * 255.0f);
 }
 
+/* Widescreen: how far (in 640-wide units) a part of the race display moves to reach its own side of
+   the screen. Engine status sits bottom left; map and speedometer sit on the right. The corners also
+   hold menu buttons, so this applies only while driving, or paused straight from driving. */
+static int race_on_screen(void) {
+    static int racing;
+    racing = input_driving() || (racing && pauseState != 0);
+    return racing;
+}
+static float hud_shift(float lo_x, float lo_y, float hi_x, float hi_y) {
+    float margin = 320.0f * (port_widescreen - 1.0f);
+    if (lo_x >= 50 && hi_x <= 165 && lo_y >= 340 && hi_y <= 455) return -margin;
+    if (lo_x >= 440 && hi_x <= 610 && lo_y >= 112 && hi_y <= 455) return margin;
+    return 0;
+}
+
 void std3D_DrawRenderList(LPDIRECT3DTEXTURE2 tex, Std3DRenderState state, LPD3DTLVERTEX v, int nv, LPWORD idx, int ni) {
     drawn = 1;
     Tex *t = (Tex *)tex;
@@ -143,6 +159,20 @@ void std3D_DrawRenderList(LPDIRECT3DTEXTURE2 tex, Std3DRenderState state, LPD3DT
             float lo = 1e9f, hi = -1e9f;
             for (int i = 0; i < ni; i++) { float x = v[idx[i]].sx; lo = x < lo ? x : lo; hi = x > hi ? x : hi; }
             spans = lo <= 1.0f && hi >= 638.0f;
+        }
+        D3DTLVERTEX moved[64];
+        if (flat && !spans && race_on_screen() && port_widescreen > 1.0f && nv <= 64 && ni > 0) {
+            float lx = 1e9f, ly = 1e9f, hx = -1e9f, hy = -1e9f;
+            for (int i = 0; i < ni; i++) {
+                const D3DTLVERTEX *p = &v[idx[i]];
+                lx = p->sx < lx ? p->sx : lx; hx = p->sx > hx ? p->sx : hx;
+                ly = p->sy < ly ? p->sy : ly; hy = p->sy > hy ? p->sy : hy;
+            }
+            float shift = hud_shift(lx, ly, hx, hy);
+            if (shift != 0) {
+                for (int i = 0; i < nv; i++) { moved[i] = v[i]; moved[i].sx += shift; }
+                v = moved;
+            }
         }
         gpu_backend->draw(t, !!(state & STD3D_RS_TEX_CLAMP_U), !!(state & STD3D_RS_TEX_CLAMP_V),
                           !(state & STD3D_RS_ZWRITE_DISABLED), v, idx, ni,
