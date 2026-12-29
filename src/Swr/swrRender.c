@@ -66,10 +66,7 @@ void rdFace_ConfigureFogStartEnd(int16_t start, int16_t end)
         rdModel3_SetFogFlags(0);
         return;
     }
-    /* port: the far plane is pushed out 3x (swrViewport.c); fog ends much nearer, about 1.2x the original */
-    range = rdCamera_pCurCamera->pClipFrustum->zFar * 0.4f - fogStart;
-    if (range < 1.0f)
-        range = 1.0f;
+    range = rdCamera_pCurCamera->pClipFrustum->zFar - fogStart;
     oneOverFogRange = 1.0f / range;
     // `end` is ignored: the fog end is always placed 1.7 x range past the start
     fogEnd = fogStart - range * -0.7;

@@ -124,17 +124,11 @@ int stdDisplay_BackBufferFill(uint8_t r, uint8_t g, uint8_t b, void *rect) {
     if (!drawn) { if (gpu_backend) return 0; clear(); }
     return 0;
 }
-/* Pop-in: objects are culled at the far plane, but the fog is already solid well before it, so each
-   new object used to appear as a pale silhouette against the blue sky. From where the fog is full to
-   the far plane, scenery now fades from see-through to solid. */
-static float fade_near, fade_far;
 /* Claim per-vertex fog: the game then puts each vertex's fog amount in its specular alpha. */
 int Direct3d_SetFogMode(void) { return 1; }
 void Direct3d_ConfigFog(float r, float g, float b, float near_, float far_) {
     float c[3] = { r, g, b };
     for (int i = 0; i < 3; i++) fog_rgb[i] = c[i] <= 0 ? 0 : c[i] >= 1 ? 255 : (uint8_t)(c[i] * 255.0f);
-    fade_near = far_; /* where the fog becomes solid */
-    fade_far = rdCamera_pCurCamera && rdCamera_pCurCamera->pClipFrustum ? rdCamera_pCurCamera->pClipFrustum->zFar : 0;
 }
 
 /* Widescreen: how far (in 640-wide units) a part of the race display moves to reach its own side of
@@ -155,23 +149,6 @@ static float hud_shift(float lo_x, float lo_y, float hi_x, float hi_y) {
 void std3D_DrawRenderList(LPDIRECT3DTEXTURE2 tex, Std3DRenderState state, LPD3DTLVERTEX v, int nv, LPWORD idx, int ni) {
     drawn = 1;
     Tex *t = (Tex *)tex;
-    /* only fogged scenery that writes depth: the sky is drawn first without it, and fades go over it */
-    static D3DTLVERTEX faded[4096];
-    if ((state & STD3D_RS_FOG_ENABLED) && d3d_FogEnabled && !(state & STD3D_RS_ZWRITE_DISABLED) && fade_far > fade_near && nv <= 4096) {
-        int any = 0;
-        for (int i = 0; i < nv && !any; i++) any = v[i].rhw > 0 && v[i].rhw * fade_near < 1.0f && v[i].sz > 0;
-        if (any) {
-            for (int i = 0; i < nv; i++) {
-                faded[i] = v[i];
-                if (!(v[i].rhw > 0)) continue;
-                float solid = (fade_far - 1.0f / v[i].rhw) / (fade_far - fade_near);
-                if (solid >= 1.0f) continue;
-                if (solid < 0) solid = 0;
-                faded[i].color = (v[i].color & 0xffffff) | (uint32_t)((v[i].color >> 24) * solid) << 24;
-            }
-            v = faded;
-        }
-    }
     if (gpu_backend) {
         /* 2D elements sit at one depth with sz 0; anything in the 3D world does not */
         int flat = 1, spans = 0;

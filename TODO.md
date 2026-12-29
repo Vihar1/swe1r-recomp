@@ -12,11 +12,9 @@
 
 ## Picture and video
 - [ ] Intro videos and cutscenes (currently skipped)
-- [ ] Confirm widescreen and the 3x draw distance on the phone
 - [ ] Widescreen: check lens flare and other 2D effects line up near the screen edges
 - [ ] Check the flickering seen on vehicle selection is gone with the new renderer
 - [ ] Confirm shadows, fog and sky color on the phone
-- [ ] Confirm on the phone: canyon stripes and white blocks gone, pods no longer cut off, fog distance, HD fonts
 - [ ] HD versions of the other 2D art (menu buttons, HUD)
 - [x] Shadows and see-through walls: the game edits textures after loading; now implemented
 
@@ -37,8 +35,10 @@
 ## Reported on the OnePlus Pad (not started)
 - [ ] Confirm on the phone: engine status at the left edge, map and speedometer at the right
 - [x] Digit 0 missing from the speed dial (start-up data had a pointer where a font entry belongs)
-- [ ] Pop-in still visible in the fog: restore the original fog distance, and check how far objects are really drawn (the original setting here is DRAWDISTANCE=3)
 - [x] LB (boost) also switches boost off again
 - [x] A toggles boost charging in a race and confirms in menus (tested on the phone)
 - [x] Depth fix confirmed on the device
-- [ ] Confirm on the phone: less pop-in (far scenery fades in) and the blue bar reaches both edges
+- [ ] Confirm on the phone: the blue bar reaches both edges; fog and draw distance look like the original again
+
+## Parked: fog and pop-in (work kept on the git branch `fog-popin`)
+- [ ] The 3x draw distance, shorter fog and far-scenery fade were removed: the fog looked thick and the scenery behind it did not clear gradually
