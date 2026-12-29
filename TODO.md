@@ -41,3 +41,4 @@
 - [x] LB (boost) also switches boost off again
 - [x] A toggles boost charging in a race and confirms in menus (tested on the phone)
 - [x] Depth fix confirmed on the device
+- [ ] Confirm on the phone: less pop-in (far scenery fades in) and the blue bar reaches both edges
