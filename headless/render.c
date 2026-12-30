@@ -74,7 +74,8 @@ int IDirectDrawSurface4_Unlock(Tex *x, void *rect) { if (x) decode(x); return 0;
 
 void std3D_AddToTextureCache(tSystemTexture *t, StdColorFormatType format) { t->pD3DCachedTex = t->pD3DSrcTexture; }
 
-static uint8_t background[3], fog_rgb[3];
+static uint8_t background[3];
+static float fog_setup[5];
 static void clear(void) {
     for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) memcpy(fb[y][x], background, 3);
     for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) zb[y][x] = 0.0f;
@@ -124,11 +125,14 @@ int stdDisplay_BackBufferFill(uint8_t r, uint8_t g, uint8_t b, void *rect) {
     if (!drawn) { if (gpu_backend) return 0; clear(); }
     return 0;
 }
-/* Claim per-vertex fog: the game then puts each vertex's fog amount in its specular alpha. */
-int Direct3d_SetFogMode(void) { return 1; }
+/* Claim per-pixel ("table") fog, which the PC game prefers: the renderer blends by each pixel's depth
+   between the two distances the game gives. */
+int Direct3d_SetFogMode(void) { return 2; }
 void Direct3d_ConfigFog(float r, float g, float b, float near_, float far_) {
     float c[3] = { r, g, b };
-    for (int i = 0; i < 3; i++) fog_rgb[i] = c[i] <= 0 ? 0 : c[i] >= 1 ? 255 : (uint8_t)(c[i] * 255.0f);
+    for (int i = 0; i < 3; i++) fog_setup[i] = c[i] <= 0 ? 0 : c[i] >= 1 ? 1 : c[i];
+    fog_setup[3] = near_;
+    fog_setup[4] = far_;
 }
 
 /* Widescreen: how far (in 640-wide units) a part of the race display moves to reach its own side of
@@ -177,7 +181,7 @@ void std3D_DrawRenderList(LPDIRECT3DTEXTURE2 tex, Std3DRenderState state, LPD3DT
         }
         gpu_backend->draw(t, !!(state & STD3D_RS_TEX_CLAMP_U), !!(state & STD3D_RS_TEX_CLAMP_V),
                           !(state & STD3D_RS_ZWRITE_DISABLED), v, idx, ni,
-                          (state & STD3D_RS_FOG_ENABLED) && d3d_FogEnabled ? fog_rgb : NULL, flat && !spans);
+                          (state & STD3D_RS_FOG_ENABLED) && d3d_FogEnabled && fog_setup[4] > fog_setup[3] ? fog_setup : NULL, flat && !spans);
         return;
     }
     for (int i = 0; i + 2 < ni; i += 3) triangle(t, state, &v[idx[i]], &v[idx[i + 1]], &v[idx[i + 2]]);

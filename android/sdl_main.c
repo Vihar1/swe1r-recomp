@@ -11,7 +11,7 @@
 #include <GLES2/gl2.h>
 
 int gles_init(int width, int height);
-void gles_draw(GpuTex *, int, int, int, const void *, const uint16_t *, int, const uint8_t *, int);
+void gles_draw(GpuTex *, int, int, int, const void *, const uint16_t *, int, const float *, int);
 void gles_background(uint8_t, uint8_t, uint8_t);
 void gles_clear(void);
 void gles_resize(int width, int height);

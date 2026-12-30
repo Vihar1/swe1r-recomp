@@ -5,7 +5,7 @@ typedef struct {
     /* flat = a 2D element, kept 4:3 in the middle of a wide screen.
        vertices are D3DTLVERTEX: sx, sy, sz, rhw, ARGB color, specular, tu, tv (32 bytes) */
     void (*draw)(GpuTex *tex, int clamp_u, int clamp_v, int zwrite, const void *verts, const uint16_t *idx, int ni,
-                 const uint8_t *fog, /* fog color, or NULL; vertex specular alpha is the fog amount */
+                 const float *fog, /* NULL, or color r,g,b (0..1), then the view depths where fog starts and is solid */
                  int flat);
     void (*background)(uint8_t r, uint8_t g, uint8_t b); /* color of the empty screen */
     void (*present)(void); /* show the finished frame, then clear color and depth */

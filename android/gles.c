@@ -5,27 +5,28 @@
 #include "gpu.h"
 
 static GLuint program, white;
-static GLint u_fog, u_xscale;
+static GLint u_fog, u_range, u_xscale;
 static float sky[3];
 static int vp_x, vp_y, vp_w, vp_h;
 
 static const char *vs =
     "uniform float u_xscale;\n"
-    "attribute vec4 a_pos; attribute vec4 a_color; attribute vec2 a_uv; attribute vec4 a_spec;\n"
-    "varying vec4 v_color; varying vec2 v_uv; varying float v_fog;\n"
+    "attribute vec4 a_pos; attribute vec4 a_color; attribute vec2 a_uv;\n"
+    "varying vec4 v_color; varying vec2 v_uv; varying highp float v_z;\n"
     "void main() {\n"
     "  float rhw = max(a_pos.w, 0.000001);\n"
     "  vec3 ndc = vec3((a_pos.x / 320.0 - 1.0) * u_xscale, 1.0 - a_pos.y / 240.0, 2.0 * a_pos.z - 1.0);\n" /* the game's depth, 1 - zNear * rhw: straight across a triangle on screen */
     "  gl_Position = vec4(ndc, 1.0) / rhw;\n" /* w = 1/rhw keeps textures perspective-correct */
-    "  v_color = a_color.bgra; v_uv = a_uv; v_fog = a_spec.a;\n"
+    "  v_color = a_color.bgra; v_uv = a_uv; v_z = 1.0 / rhw;\n" /* view depth, for fog */
     "}\n";
 static const char *fs =
     "precision mediump float;\n"
-    "uniform sampler2D u_tex; uniform vec4 u_fog; varying vec4 v_color; varying vec2 v_uv; varying float v_fog;\n"
+    "uniform sampler2D u_tex; uniform vec4 u_fog; uniform highp vec2 u_range;\n"
+    "varying vec4 v_color; varying vec2 v_uv; varying highp float v_z;\n"
     "void main() {\n"
     "  vec4 c = v_color * texture2D(u_tex, v_uv);\n"
     "  if (c.a <= 0.01) discard;\n"
-    "  if (u_fog.a > 0.5) c.rgb = mix(u_fog.rgb, c.rgb, v_fog);\n"
+    "  if (u_fog.a > 0.5) c.rgb = mix(c.rgb, u_fog.rgb, clamp((v_z - u_range.x) / (u_range.y - u_range.x), 0.0, 1.0));\n"
     "  gl_FragColor = c;\n"
     "}\n";
 
@@ -73,13 +74,13 @@ int gles_init(int width, int height) {
     glBindAttribLocation(program, 0, "a_pos");
     glBindAttribLocation(program, 1, "a_color");
     glBindAttribLocation(program, 2, "a_uv");
-    glBindAttribLocation(program, 3, "a_spec");
     glLinkProgram(program);
     GLint ok; glGetProgramiv(program, GL_LINK_STATUS, &ok);
     if (!ok) return 0;
     glUseProgram(program);
-    for (int i = 0; i < 4; i++) glEnableVertexAttribArray(i);
+    for (int i = 0; i < 3; i++) glEnableVertexAttribArray(i);
     u_fog = glGetUniformLocation(program, "u_fog");
+    u_range = glGetUniformLocation(program, "u_range");
     u_xscale = glGetUniformLocation(program, "u_xscale");
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     static const unsigned char pixel[4] = { 255, 255, 255, 255 };
@@ -95,7 +96,7 @@ int gles_init(int width, int height) {
 }
 
 void gles_draw(GpuTex *t, int clamp_u, int clamp_v, int zwrite, const void *verts, const uint16_t *idx, int ni,
-               const uint8_t *fog, int flat) {
+               const float *fog, int flat) {
     glUniform1f(u_xscale, flat ? 1.0f / port_widescreen : 1.0f);
     if (!t) glBindTexture(GL_TEXTURE_2D, white);
     else if (t->gpu_id) glBindTexture(GL_TEXTURE_2D, t->gpu_id);
@@ -111,10 +112,11 @@ void gles_draw(GpuTex *t, int clamp_u, int clamp_v, int zwrite, const void *vert
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, clamp_v ? GL_CLAMP_TO_EDGE : GL_REPEAT);
     }
     glDepthMask(zwrite ? GL_TRUE : GL_FALSE);
-    if (fog) glUniform4f(u_fog, fog[0] / 255.0f, fog[1] / 255.0f, fog[2] / 255.0f, 1.0f);
-    else glUniform4f(u_fog, 0, 0, 0, 0);
+    if (fog) {
+        glUniform4f(u_fog, fog[0], fog[1], fog[2], 1.0f);
+        glUniform2f(u_range, fog[3], fog[4]);
+    } else glUniform4f(u_fog, 0, 0, 0, 0);
     const char *v = verts;
-    glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, v + 20);
     glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 32, v);
     glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 32, v + 16);
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 32, v + 24);

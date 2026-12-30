@@ -42,3 +42,4 @@
 
 ## Parked: fog and pop-in (work kept on the git branch `fog-popin`)
 - [ ] The 3x draw distance, shorter fog and far-scenery fade were removed: the fog looked thick and the scenery behind it did not clear gradually
+- [ ] Confirm on the phone: per-pixel fog looks like the PC game
