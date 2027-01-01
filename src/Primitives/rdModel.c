@@ -422,8 +422,11 @@ int rdModel3_DrawFace(RdFace* pFace, int bIsBackFace, rdVector4* pMeshColor, flo
     entry->flags = rdFace_FogFlags | pFace->flags;
     if ((pFace->flags & RD_FF_NEAR_PLANE) != 0) {
         zNear = rdCamera_pCurCamera->pClipFrustum->zNear;
+        /* port: retail moves these faces (the pod shadow among them) onto the near plane so that they
+           draw over the ground. Exactly on it, the renderer cannot tell them from 2D overlays and
+           does not stretch them for widescreen, so stay a hair behind. */
         for (i = 0; i < rdModel3_clipDst.numVertices; i++)
-            entry->aVertices[i].z = zNear;
+            entry->aVertices[i].z = zNear * 1.0005f;
     }
     if (pMeshColor->w != 1.0f)
         entry->flags |= RD_FF_TEX_TRANSLUCENT;

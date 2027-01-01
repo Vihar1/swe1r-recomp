@@ -43,3 +43,5 @@
 ## Parked: fog and pop-in (work kept on the git branch `fog-popin`)
 - [ ] The 3x draw distance, shorter fog and far-scenery fade were removed: the fog looked thick and the scenery behind it did not clear gradually
 - [ ] Confirm on the phone: per-pixel fog looks like the PC game
+- [ ] Confirm on the phone: own shadow sits under the pod in widescreen
+- [ ] Shadows for the other pods: their models have no shadow parts, so the port would have to draw them itself
