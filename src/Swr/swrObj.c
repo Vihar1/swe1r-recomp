@@ -8065,6 +8065,11 @@ void swrObjJdge_SpawnRacers(swrObjJdge* judge, swrScore* scores)
         else if (numLocalPlayers == 0)
             lodClass = 3;
 
+        /* port: give AI racers the full pod model as well (as split screen does); the low-detail one
+           has no shadow */
+        if (lodClass == 3 && numLocalPlayers == 1)
+            lodClass = 2;
+
         if (lodClass == 2 || lodClass == 1) {
             lodNode[i] = 0;
             lodNode2[i] = 0;
